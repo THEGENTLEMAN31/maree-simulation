@@ -24,6 +24,15 @@ from maree.v3.core.ports import LLMTrace
 #: Corollaire v2 : toute annonce ne vaut pas danger sans un ordre explicite.
 _EVACUATION_WORDS = ("évacu", "sortir", "sortie", "quitte", "exécute")
 
+#: Racines d'une **notice de fermeture** : « la sortie A est bloquée » informe,
+#: ce n'est pas un ordre d'évacuer *vers A* (défaut mesuré le 2026-11-17).
+_CLOSURE_WORDS = ("bloqu", "ferm", "close", "inaccessible")
+
+
+def _mentions_closure(text: str) -> bool:
+    lowered = text.lower()
+    return any(word in lowered for word in _CLOSURE_WORDS)
+
 
 @dataclass(frozen=True, slots=True)
 class Decision:
@@ -41,6 +50,21 @@ class Decision:
     #: trace du (éventuel) appel LLM — audit et coût (semaine 4).
     llm_trace: LLMTrace | None = None
     fallback_cause: str | None = None
+    #: cause d'escalade vers le modèle (bras hybride) — None si routine.
+    escalation_cause: str | None = None
+    escalation_detail: dict[str, object] = field(default_factory=dict)
+    #: vrai si la cible a été **résolue par le moteur** (le petit modèle a dit
+    #: « sortir » sans nommer de porte). Une mesure qui compte ce choix comme
+    #: un exploit du modèle mesure le moteur.
+    target_resolved: bool = False
+    #: vrai si la cible a été prise **faute de mieux** : toutes les sorties
+    #: connues étaient crues bloquées. Ce n'est pas une erreur de politique.
+    target_least_bad: bool = False
+    #: vrai si, **au moment de décider**, l'agent croyait la cible bloquée.
+    #: C'est le seul compteur qui distingue « se trompe » de « ne croit plus
+    #: que c'est fermé » : la croyance s'oublie (0,98/décision) et un ouï-dire
+    #: peut la repasser sous le seuil 0,5.
+    target_believed_blocked: bool = False
 
 
 def _is_evacuation_order(announcement: str) -> bool:
@@ -96,15 +120,17 @@ def rules_decide(
 
     # --- 2. ordre d'évacuation ---
     ann = perception.announcement
-    if ann and _is_evacuation_order(ann):
+    if ann and _is_evacuation_order(ann) and not _mentions_closure(ann):
         target = _named_exit(ann, set(known_exits))
+        least_bad = False
         if target is None:
             # on évacue vers la sortie connue la plus confiante
-            target = _most_confident_exit(knowledge)
+            target, least_bad = _exit_choice(knowledge)
         return Decision(
             action=Action.EVACUER,
             tick=tick,
             target=target,
+            target_least_bad=least_bad,
             explanation=" et ".join(
                 [f"{name} évacue suite à l'annonce", *appraisal_reasons]
             ),
@@ -114,7 +140,7 @@ def rules_decide(
 
     # --- 2bis. influence sociale : un message ordonne d'évacuer ---
     for m in perception.heard:
-        if _is_evacuation_order(m.fact):
+        if _is_evacuation_order(m.fact) and not _mentions_closure(m.fact):
             target = _named_exit(m.fact, set(known_exits)) or _most_confident_exit(
                 knowledge
             )
@@ -131,7 +157,7 @@ def rules_decide(
 
     # --- 3. fumée / menace haute ---
     if perception.smoke_visible or appraisal.menace >= 0.6:
-        target = _most_confident_exit(knowledge)
+        target, least_bad = _exit_choice(knowledge)
         if target is None and perception.heard:
             # je ne connais pas de sortie : je suis celui qui part
             return Decision(
@@ -147,6 +173,7 @@ def rules_decide(
             action=Action.EVACUER,
             tick=tick,
             target=target,
+            target_least_bad=least_bad,
             explanation=" et ".join(
                 [f"{name} évacue (menace)", *appraisal_reasons]
             ),
@@ -190,19 +217,44 @@ def rules_decide(
     )
 
 
-def _most_confident_exit(knowledge: Knowledge) -> str | None:
-    """La sortie connue la plus confiante, en ignorant celles croyues bloquées."""
+def _exit_choice(knowledge: Knowledge) -> tuple[str | None, bool]:
+    """(sortie choisie, était-ce la « moins mauvaise » faute de mieux ?).
+
+    Si **toutes** les sorties connues sont crues bloquées, on ne se fige pas :
+    on prend la **moins mauvaise** (la croyance de danger la plus faible).
+    Une foule qui reste immobile parce qu'elle croit tout fermé n'est pas un
+    comportement de foule, c'est un arrêt de la simulation — mesuré le
+    2026-11-18 : 22 sortis sur 60 dès que les agents se transmettent les
+    fermetures.
+
+    Le second drapeau est une **mesure**, pas un détail : une foule qui croit
+    toutes les portes fermées et prend la moins mauvaise n'a pas mal choisi,
+    elle n'a plus de choix. Compter ces décisions comme des erreurs de
+    politique ferait passer une spirale de rumeur pour un défaut de décision.
+    """
     best: tuple[float, str] | None = None
+    fallback: tuple[float, str] | None = None
     for key, belief in knowledge.beliefs.items():
         if not key.startswith("exit:"):
             continue
         label = key[len("exit:"):]
         if _believed_blocked(knowledge, label):
+            hazard = knowledge.beliefs[f"hazard:{label}"]
+            cand_blocked = (hazard.confidence, label)
+            if fallback is None or cand_blocked[0] < fallback[0]:
+                fallback = cand_blocked
             continue
         cand = (belief.confidence, label)
         if best is None or cand[0] > best[0]:
             best = cand
-    return best[1] if best else None
+    if best is not None:
+        return best[1], False
+    return (fallback[1], True) if fallback else (None, False)
+
+
+def _most_confident_exit(knowledge: Knowledge) -> str | None:
+    """La sortie retenue (voir ``_exit_choice`` pour le cas « tout est fermé »)."""
+    return _exit_choice(knowledge)[0]
 
 
 def _believed_blocked(knowledge: Knowledge, label: str) -> bool:

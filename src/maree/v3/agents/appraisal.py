@@ -71,7 +71,7 @@ def appraise(
     raisons: dict[str, str] = {}
     per = perception
 
-    # --- menace : fumée, menace perçue, annonce ---
+    # --- menace : fumée, menace perçue, annonce, distance au danger ---
     menace = per.threat
     if per.smoke_visible:
         menace += 0.5
@@ -82,6 +82,14 @@ def appraise(
         menace += 0.25
         raisons["menace"] = (
             f"{name} entend une annonce : « {per.announcement[:60]} »"
+        )
+    # réalisme spatial : être près du danger monte la menace plus que le voir au loin
+    if per.distance_to_danger is not None:
+        prox = per.danger_proximity
+        menace += 0.55 * prox
+        raisons["menace"] = (
+            f"{name} est à {per.distance_to_danger:.0f} m du danger "
+            f"(proximité {prox:.2f})"
         )
     # la sensibilité au bruit amplifie la menace perçue
     menace *= 0.7 + 0.6 * traits.noise_sensitivity
@@ -107,9 +115,15 @@ def appraise(
     # --- preuve sociale : que font / disent les autres ---
     social_proof = 0.0
     if per.seen_agents:
-        social_proof = 0.5 * traits.herding
+        # C2 : ce n'est pas « voir quelqu'un » qui fait suivre, c'est voir du
+        # monde. Le poids monte avec le nombre de voisins (8 = foule pleine) ;
+        # à 4 voisins un visiteur (herding 0,8) atteint le seuil 0,6 de
+        # ``rules_decide`` et peut suivre au lieu de rester.
+        crowd = min(1.0, len(per.seen_agents) / 8.0)
+        social_proof = traits.herding * (0.5 + 0.5 * crowd)
         raisons["preuve_sociale"] = (
-            f"{name} voit {len(per.seen_agents)} agent(s) bouger"
+            f"{name} voit {len(per.seen_agents)} agent(s) bouger "
+            f"(preuve sociale {social_proof:.2f})"
         )
     else:
         raisons.setdefault("preuve_sociale", "personne d'observé")

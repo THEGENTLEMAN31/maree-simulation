@@ -248,13 +248,16 @@ Chaque trame porte :
 | `hello` | run, monde, hash, protocole, capacités |
 | `snapshot` | tick, agents, sorties, dangers, densité |
 | `delta` | changements depuis le dernier snapshot |
-| `decision` | agent, intention, raison, politique |
+| `decision` | agent, intention, raison, politique, **drapeaux de mesure** : `target_resolved`, `target_least_bad`, `target_believed_blocked`, `arm`, `escalation_cause` |
 | `belief` | croyances mises à jour |
-| `message` | émetteur, destinataires, contenu |
+| `message` | émetteur (`autorite` ou `Axx`), contenu, destinataires, confiance, nature (`praticable` / `bloquee`) |
 | `heard` | réception |
 | `evacuated` | agent, sortie, étage |
-| `hazard` | source, niveau, visibilité |
-| `indicators` | I1–I7 + par sortie + par étage |
+| `hazard` | source (`smoke` / `exit_closed`), niveau, visibilité, sortie concernée |
+| `indicators` | accord de la foule : consensus, couplage, null, excès social |
+| `crowd` | **I1–I7 de la foule** : consensus, entropie, évacués, horloge, densité (noyau 2 m), écart de croyance, délai — plus `closed_exits` |
+| `escalation` | bras hybride : agent, cause (`information_contradictoire`, `annonce_ambigue`, …), valeurs |
+| `reconsider` | pourquoi l'agent a reconsidéré (front, plan invalidé, contexte, revue) |
 | `narrative` | texte + validité |
 | `incident` | cause |
 | `end` | bilan |
@@ -335,3 +338,44 @@ Codes : `world_invalid`, `run_not_found`, `agent_not_found`, `injection_invalid`
 | `parquet` | faits et métriques |
 | `glb` | monde |
 | `png` / `mp4` | rendu (côté front) |
+
+---
+
+## 10. État d'implémentation (v3, moteur)
+
+Ce qui est **déjà** tenu par le code, et vérifié par les tests de `tests/v3` :
+
+- **F4 — schéma versionné.** Chaque enveloppe du bus porte
+  `schema: "maree.event/1.1"` (additif ; `1.0` reste accepté). `sim/schemas.py` déclare les champs
+  obligatoires de `data` par type ; `validate(type, data)` renvoie la liste
+  des champs manquants. La validation est un **diagnostic**, pas un filtre :
+  un type non schématisé est signalé, jamais supprimé du journal.
+  Vérifié **sur broker réel** (Kafka KRaft, `make kafka-up`) :
+  `scripts/v3_kafka_roundtrip.py` consomme `mv.events` et obtient
+  **36/36 trames conformes**, une seule version annoncée
+  (`maree.event/1.0`), séquences 1..36 continues, et les décisions reçues
+  sont **identiques au journal** du run (agent, action, cible, dans l'ordre).
+- **A4 — incidents tracés et dénombrés.** Un repli de politique émet
+  `agent.incident {agent, cause, action}` et incrémente
+  `Simulation.incidents[cause]` ; `indicator.incidents {total, par_cause}`
+  est publié à chaque tick. Rien ne se replie en silence.
+- **B2 — émergence pendant le run.** `indicator.emergence
+  {consensus, couplage, emergence}` est émis à chaque tick, pas reconstruit
+  après coup.
+- **E3 — rejeu.** `journal.write_run` écrit l'en-tête + le flux complet
+  d'événements ; `sim.replay` le relit et recalcule les indicateurs sans
+  aucun appel LLM.
+- **P4 — contrat front.** `api/frames.py` traduit chaque enveloppe en trame
+  (`decision`, `snapshot`, `hazard`, `message`, `evacuated`, `indicators`,
+  `incident`, `event` en repli) ; `api/server.py` sert le run en WebSocket
+  (`hello`, `world`, `end`, ré-`hello`, `agent_dossier`, `inject`) ;
+  `api/dossier.py` rend la fiche d'un agent étiquetée
+  `measured`/`derived`/`generated` (ADR-011). Une injection est mise en file
+  par `Simulation.submit()` et drainée au **tick suivant**, journalisée
+  (`control.injection`) **avant** l'événement qu'elle provoque.
+  Lancement : `make v3-serve` (port 8766) puis le client sur
+  `ws://127.0.0.1:8766`. Un client qui arrive en cours de run reçoit
+  `hello` + `world` + le dernier `snapshot`, puis le flux.
+
+Le contrat d'affichage complet (trames WebSocket) reste à implémenter côté
+`api/` ; le présent document en fixe la forme cible.

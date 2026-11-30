@@ -1,160 +1,182 @@
-# Passation — état du projet au 2026-11-04
+# HANDOFF — reprendre MARÉE v3 sans son auteur
 
-_Ce document sert à reprendre le travail dans une nouvelle session, sans
-reconstruire le contexte. Il est volontairement factuel._
-
----
-
-## 1. Où est le dépôt
-
-```text
-/home/jose/school/mondes_vivants/maree-simulation
-branche : main
-```
-
-Le dépôt est la source de vérité. Les fichiers sont sur disque : fermer une
-fenêtre de conversation ne perd rien. En revanche, **l'arbre de travail n'est
-pas commité** (voir §3).
+_Écrit le 2026-11-22, complété le 2026-11-24. À lire avec `AGENTS.md` (les
+pièges) et `docs/v3/rapport-v3.md` (les résultats). Ce fichier dit **où l'on en
+est**, **comment rejouer chaque affirmation**, et **ce qui reste ouvert**._
 
 ---
 
-## 2. Ce qui a été décidé (ne pas rediscuter sans raison)
+## 1. En trente secondes
 
-La v3 change de mission :
+Simulation d'évacuation de foule : 60 agents, une salle calibrée, JuPedSim
+pour le corps, cinq façons de décider (règles / générateur grand / petit /
+hybride / classifieur System 1), un journal qui est la source de vérité.
+L'objet d'étude est **ce qu'un modèle apporte à une décision de foule**,
+mesuré, pas raconté.
 
-> **Mission 1 : le comportement humain.** Deux agents du même archétype doivent
-> diverger à cause de leur mémoire personnelle.
-> **Mission 2 : l'aide à la conception** (sorties, feux, variantes), secondaire.
-
-Décisions structurantes (détail dans `docs/v3/decisions.md`) :
-
-| # | Décision |
-|---|---|
-| ADR-001 | comportement d'abord |
-| ADR-002 | Godot est le front de référence, glTF est le contrat |
-| ADR-003 | aucune rétrocompatibilité v2 |
-| ADR-004 | mono-étage en v3.0, multi-étages en v3.1 |
-| ADR-005 | aucun moteur de foule maison : JuPedSim + `jupedsim-network` + coordinateur |
-| ADR-006 | fumée grossière, pas de propagation de flammes |
-| ADR-007 | OpenJev = tête de décision optionnelle, évaluée avant adoption |
-| ADR-008 | matrice de stockage, pas de base unique |
-| ADR-009 | assets importés, pas générés |
-| ADR-010 | Graphify = outil de développement, pas runtime |
-| ADR-011 | dossier agent configurable, 3 étiquettes (`measured`, `derived`, `generated`) |
-| ADR-012 | validation ISO 20414 + protocole comportemental |
+État : moteur réparé (C1–C7), campagne à 10 graines, cinquième bras ajouté.
+Le résultat central n'est pas « LLM ou règles » mais **quelle nature de
+modèle** : sur 10 graines, les décisions visant une porte crue bloquée tombent
+de **0,41** (règles) à **0,20** (Gemma 4 E2B, générateur) et **0,03** (Kev-4B,
+classifieur) — p = 0,002, 10/10 graines.
 
 ---
 
-## 3. État Git exact
-
-Arbre de travail **non commité** :
-
-```text
-M .gitignore
-M AGENTS.md
-M Makefile
-M README.md
-M src/maree/agents/graph.py
-M src/maree/engine/replay.py
-M src/maree/engine/trace.py
-M tests/test_replay.py
-M tests/test_trace.py
-?? .graphifyrc
-?? .graphifyignore
-?? docs/schemas.md
-?? docs/v3/
-```
-
-Deux choses distinctes sont mélangées :
-
-1. **Correctifs v2 validés** (`replay.py`, `trace.py`, `graph.py`, tests) :
-   rejeu du tier `small`, `known_exits`, `mismatch_count`, `trace` sans
-   `KeyError`. Tests : `214 passed`.
-2. **Plan v3 + Graphify** (`docs/v3/`, `.graphifyrc`, `.graphifyignore`,
-   Makefile, README, AGENTS).
-
-### Première action recommandée
-
-Faire deux commits séparés :
+## 2. Ce qui tourne, et comment
 
 ```bash
-git add src/maree/agents/graph.py src/maree/engine/replay.py \
-        src/maree/engine/trace.py tests/test_replay.py tests/test_trace.py \
-        AGENTS.md
-git commit -m "fix(replay): re-parser le tier small, tracer les chaînes causales"
+uv sync --all-extras
+uv run pytest                 # 422 tests, aucun GPU
+make lint type                # ruff + mypy
 
-git add docs/v3 docs/schemas.md .graphifyrc .graphifyignore \
-        Makefile README.md .gitignore AGENTS.md
-git commit -m "docs(v3): plan de conception et intégration Graphify"
+# les affirmations du rapport, une commande chacune (aucun GPU, ~1 min) :
+make v3-twins                 # mission n°1 : la mémoire fait diverger les jumeaux
+make v3-worlds                # cinq salles : le goulot tient-il ?
+make v3-denial                # H5 : un démenti tardif, qui atteint-il ?
+make v3-speech                # parole ou rumeur ? (none / guards / all)
+
+# campagnes (serveurs requis, voir plus bas) :
+make v3-crowd                 # bras chat (regles, hybride, grand, petit) × 2 scénarios × 5 graines
+make v3-crowd-head            # le classifieur seul (serveur 8083, seul sur la carte)
+make v3-crowd-10              # LA campagne publiée : 10 graines + fusion (~3 h)
+make v3-crowd-null            # le null de B3 (sans émission, sans LLM)
+make v3-merge ARGS="--out X.json A.json B.json"   # fusion de campagnes
+make v3-tables                # régénère docs/v3/resultats-c6.md
+make v3-stats                 # Wilcoxon + bootstrap sur la campagne publiée
+uv run python scripts/v3_bands.py 1 2          # deux tiers + courbe ε
+make index                    # index RAG (uv run maree index)
 ```
 
-Vérifier avant : `uv run pytest` (attendu : 214 passed).
+### Les serveurs locaux (RTX 3050, 4 Go) — **toujours avec `setsid`**
+
+`nohup … &` seul se fait tuer par le nettoyage de groupe de processus du shell
+au bout de ~30 s, **en silence** (« cleaning up before exit » dans son
+journal). `setsid` est obligatoire.
+
+```bash
+S=/mnt/data/llama.cpp/build/bin/llama-server
+M=/mnt/data/maree-models
+
+# grand (générateur) : 8081 — 1,9 Go
+setsid nohup $S --model $M/gemma-4-E2B-it-Q4_K_M.gguf --alias gemma4-e2b \
+  --port 8081 --ctx-size 4096 --parallel 1 --n-gpu-layers 99 --flash-attn on \
+  --threads 4 --no-webui --jinja --reasoning off >/tmp/llama_big.log 2>&1 </dev/null &
+
+# petit : 8082 — 0,4 Go
+setsid nohup $S --model $M/Qwen3-0.6B-Q4_K_M.gguf --alias qwen3-0-6b \
+  --port 8082 --ctx-size 2048 --parallel 1 --n-gpu-layers 99 --flash-attn on \
+  --threads 4 --no-webui --jinja --reasoning off >/tmp/llama_small.log 2>&1 </dev/null &
+
+# classifieur de décision (bras decision_head) : 8083 — 3,03 Go
+setsid nohup $S --model $M/Kev-4B-Q4_K_M.gguf --alias kev \
+  --port 8083 --ctx-size 1024 --parallel 1 --n-gpu-layers 16 \
+  --threads 4 --no-webui >/tmp/llama_kev.log 2>&1 </dev/null &
+
+# générateur plus gros (sonde seulement) : 8084 — 4,97 Go, 20 couches GPU + RAM
+setsid nohup $S --model $M/gemma-4-E4B-it-Q4_K_M.gguf --alias gemma4-e4b \
+  --port 8084 --ctx-size 2048 --parallel 1 --n-gpu-layers 20 \
+  --threads 6 --no-webui >/tmp/llama_e4b.log 2>&1 </dev/null &
+```
+
+La VRAM ne permet pas tout en même temps : 8081+8082 = 2,4 Go ; 8083 seul
+= 3,6 Go ; 8084 seul = 3,4 Go. **Arrêter un serveur avant d'en démarrer un
+autre**, par PID (`pgrep -af Kev-4B`, puis `kill <pid>`), jamais `pkill -f`
+avec un motif large : il tue aussi le shell qui l'exécute. Le port 8080
+appartient à `llama-stack.service` — ne pas y toucher.
+
+Variables lues par le code : `MAREE_LLM_URL` (8081), `MAREE_LLM_SMALL_URL`
+(8082), `MAREE_HEAD_URL` (8083), `MAREE_HEAD_MODEL` (`kev`).
 
 ---
 
-## 4. Ce qui tourne déjà
+## 3. Où sont les choses
 
-- `graphify 0.9.90` installé ;
-- `make graph` construit `graphify-out/` (1 227 nœuds, 2 941 arêtes,
-  58 communautés, 86 % EXTRACTED / 14 % INFERRED) ;
-- `make graph-report`, `make graph-query Q="..."` disponibles ;
-- `graphify-out/` est ignoré par Git.
-
----
-
-## 5. Par où reprendre
-
-Lire, dans cet ordre :
-
-1. `docs/v3/README.md` — mission, objectifs, non-objectifs, index ;
-2. `docs/v3/decisions.md` — les 12 ADR ;
-3. `docs/v3/comportement.md` — le cœur (mémoire, individualité, phénomènes) ;
-4. `docs/v3/architecture.md` — les 4 artefacts et les contrats ;
-5. `docs/v3/roadmap.md` — la semaine 1.
-
-Puis exécuter la **semaine 1** :
-
-- squelette `src/maree/v3/` (dossiers + `__init__`) ;
-- CI minimale (lint, type, tests, build) ;
-- `bootstrap.py` : point d'assemblage unique ;
-- vérifier que `make graph` et `uv run pytest` passent ;
-- ne pas encore implémenter le comportement (semaine 2).
+| quoi | où |
+|---|---|
+| le journal, les runs, les JSON de campagne | `runs/v3/` (archives : `avant_correctif/`, `archive/`) |
+| le moteur | `src/maree/v3/` — `sim/` (orchestrateur, scène, physique), `agents/` (perception, calendrier, politiques, parole, policy_head), `verify/` (mesure) |
+| les mondes de mesure | `world.generate.preset` (`crowd_hall`), `verify/worlds.py` (famille) |
+| les scénarios | `verify/scenario_blocked.py` (micro), `verify/scenario_crowd.py` (foule : plain, split, contradiction, closure, denial, two_tier) |
+| les tables du rapport | `docs/v3/resultats-c6.md`, régénérables par `scripts/rapport_crowd.py` |
+| les décisions | `docs/v3/decisions.md` (ADR-014 → 019) |
+| le protocole et les critères | `docs/v3/preregistrements.md` |
+| le journal des décisions prises seul | `docs/v3/plan-autonomie.md` |
+| le brouillon d'article | `docs/v3/article-v3.md` (non publié) |
 
 ---
 
-## 6. Règles à ne pas enfreindre
+## 4. Les quatre chiffres à connaître
 
-- **Ne pas réintroduire de configuration morte.** Un paramètre déclaré est lu,
-  ou supprimé.
-- **Ne pas écrire de moteur de foule, de base de données, d'index vectoriel,
-  de serveur HTTP, d'auth ou de moteur de rendu.**
-- **Ne pas utiliser le LLM à chaque tick.** Politique `hybrid` par défaut.
-- **Ne pas confondre Graphify et la connaissance des agents.** Graphify lit le
-  code ; les agents lisent le `KnowledgeStore`.
-- **Ne pas promettre du photoréalisme.** Low-poly stylisé assumé.
-- **Ne pas réintroduire la compatibilité v2.**
-- **Toute décision structurante va dans `docs/v3/decisions.md`.**
-- **Toute affirmation doit être mesurée** (test, run, ablation).
+0. **En foule, 10 graines** : décisions vers une porte crue bloquée —
+   `regles` 0,41, `hybride` 0,26, `llm_grand` 0,20, `decision_head` **0,03**
+   (p = 0,002, 10/10). Fautes par run : 52 / 71 / 104 / **18**. Jetons :
+   0 / 125 k / 337 k / 100 k.
 
----
+   ⚠ **Trou d'artefact connu** : les deux valeurs intermédiaires
+   (`hybride`, `llm_grand`) viennent de P1.1 ; leur JSON par run a été écrasé
+   le 2026-11-22 avant la fusion. Le fichier publié porte `—` pour leur
+   métrique de croyance, la mesure survit dans les tests appariés et dans le
+   rapport (note †). `make v3-crowd-10` (~3 h) les régénère — c'est le seul
+   chiffre du rapport qui n'a pas son run. `tests/v3/test_docs.py` garde la
+   note honnête.
 
-## 7. Pièges connus de la v2 (à ne pas répéter)
-
-- deux tables de croyances, dont une jamais écrite → le prompt voit
-  « aucune croyance » ;
-- `config_hash` sans monde, sans modèle, sans corpus ;
-- `recall_k`, `rag.k`, `temperature`, `max_tokens`, `api_key` déclarés mais
-  jamais lus ;
-- 83 % des octets du journal sont des snapshots ; `state.json` les duplique ;
-- WebSocket qui relit tout le journal à chaque boucle ;
-- `hello.plan` vient de la config courante, pas du journal ;
-- pas de CI, packaging non autonome, Docker cassé.
+1. **Mission n°1** : deux jumeaux, même archétype, mémoires opposées →
+   accord **0,00** (chacun prend sa porte) ; mémoire coupée → accord **1,00**.
+   En foule : **1,00** des agents ignorent la porte qu'ils croient bloquée,
+   **0,00** sans mémoire.
+2. **Une fermeture d'issue** (A ferme à t4) : I6 monte à **0,43** puis
+   retombe à 0,04 ; la foule se rabat sur B ; 60/60 sortis ; I5 1,75.
+3. **Un démenti tardif** : il atteint **toutes** les personnes encore dans la
+   salle (changement immédiat), mais à t8 il n'en reste que 29 sur 60 — et I7
+   passe de 26 à 38 s. H5 (« le démenti corrige la croyance, pas l'action »)
+   est **falsifiée** : ce qui limite un démenti tardif, c'est l'audience.
 
 ---
 
-## 8. Ce qu'il faut demander à l'utilisateur
+## 5. Ce qui reste ouvert
 
-- confirmer les deux commits ci-dessus ;
-- confirmer le périmètre de la semaine 1 ;
-- dire si le style low-poly importé est validé (sinon, choisir les packs
-  d'assets et les licences).
+- **Énergie** : chiffres v2, non remesurés après refonte (script
+  `scripts/v3_energy.py`, jamais relancé).
+- **Ablation des critères d'escalade** : on sait que l'hybride escalade
+  ~200 fois par run, pas quel critère porte quoi.
+- **Modèle de frontière** : la sonde E4B (`runs/v3/big_model_probe.json`)
+  montre qu'on ne peut pas acheter le jugement avec des paramètres sur ce
+  dispositif ; la question reste ouverte pour un 30 B+.
+- **Cadence du générateur** : il décide 4× plus souvent que les règles et perd
+  sur le total. Un bras « générateur contraint à la cadence des règles »
+  trancherait si le problème est le calendrier ou la lecture.
+- **Godot et les assets** : chantier volontairement non ouvert (à faire à
+  deux, avec des assets téléchargés).
+- **Géographie statique** : un message ne fait pas apprendre une sortie
+  inconnue (garde C3, choix assumé).
+
+---
+
+## 6. Glossaire (les codes qu'on croise dans les docs)
+
+| terme | sens |
+|---|---|
+| `C0`–`C7` | les chantiers du redressement (`plan-redressement.md`) |
+| `G1`, `G2` | les deux portes de contrôle à coût nul (calendrier, monde) |
+| `P0`–`P5` | les phases de la vague autonome (`plan-autonomie.md`) |
+| `A`–`F` | les campagnes pré-enregistrées (`preregistrements.md`) |
+| `I1`–`I7` | indicateurs de foule : consensus, entropie, évacués, horloge, densité (noyau 2 m), part croyant une porte fermée, délai depuis le premier danger |
+| `E_social` | consensus observé − consensus du **même monde sans information** (diffusion coupée), calculé entre deux runs |
+| `target_believed_blocked` | la métrique principale : la cible de la décision était crue bloquée **au moment de décider** |
+| `target_least_bad` | la cible a été prise faute de mieux (toutes les portes crues bloquées) |
+| `target_resolved` | la cible a été choisie par le **moteur**, pas par le modèle (petit tier) |
+| `decision_head` | bras « classifieur System 1 » : probabilité par option sur un ensemble fermé, sans génération |
+| `System 1` / `System 2` | décision rapide par classification / raisonnement lent par génération |
+| front | un signal **nouveau** (fumée, annonce, message, fermeture) : ce qui déclenche une reconsidération |
+| niveau | un signal qui persiste (la fumée reste visible) : ne redéclenche rien |
+| `H5` | hypothèse « un démenti corrige la croyance, pas l'action engagée » — falsifiée |
+
+---
+
+## 7. Trois règles à ne pas casser
+
+1. **Le journal est la source de vérité.** Rien n'existe s'il n'est pas
+   journalisé, y compris ce qui a été décidé de ne pas faire.
+2. **Une affirmation = une commande rejouable.** Si un chiffre du rapport ne
+   se régénère pas, c'est le rapport qui a tort.
+3. **Le null doit être un run**, pas un raisonnement — et avec le même code.

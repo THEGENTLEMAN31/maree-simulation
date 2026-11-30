@@ -1,0 +1,32 @@
+[
+  {
+    "gauche": "decision_head",
+    "droite": "regles",
+    "scenario": "contradiction",
+    "n": 10,
+    "mediane_gauche": 0.041,
+    "mediane_droite": 0.395,
+    "ecart": -0.354,
+    "ic95": [
+      -0.384,
+      -0.337
+    ],
+    "p_wilcoxon": 0.002,
+    "graines_dans_le_sens": "10/10"
+  },
+  {
+    "gauche": "decision_head",
+    "droite": "regles",
+    "scenario": "split",
+    "n": 10,
+    "mediane_gauche": 0.031,
+    "mediane_droite": 0.406,
+    "ecart": -0.378,
+    "ic95": [
+      -0.408,
+      -0.348
+    ],
+    "p_wilcoxon": 0.002,
+    "graines_dans_le_sens": "10/10"
+  }
+]
