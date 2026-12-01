@@ -992,4 +992,68 @@ def test_live_ws_save_list_and_replay_session(tmp_path: Path) -> None:
     assert replay_frames[-1]["type"] == "end"
 
 
+def test_live_ws_restart_after_end_restarts_from_tick_zero(tmp_path: Path) -> None:
+    async def scenario() -> tuple[list[int], list[dict[str, object]]]:
+        from maree.v3.api.server import build_simulation
+
+        sim, steps = build_simulation(
+            world_spec="museum_aubel",
+            level="L0",
+            n_agents=8,
+            ticks=4,
+            policy="rules",
+            seed=13,
+        )
+        server = asyncio.create_task(
+            serve_simulation(
+                sim,
+                steps,
+                port=8904,
+                tick_ms=10.0,
+                wait_client=True,
+                hold_s=0.3,
+                saved_dir=tmp_path / "saved",
+            )
+        )
+        await asyncio.sleep(0.25)
+
+        from websockets.asyncio.client import connect
+
+        post_ticks: list[int] = []
+        post_frames: list[dict[str, object]] = []
+        async with connect("ws://127.0.0.1:8904") as ws:
+            # 1) Wait until initial run reaches `end`
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+                if fr.get("type") == "end":
+                    break
+
+            # 2) Trigger restart AFTER end
+            await ws.send(json.dumps({"type": "restart"}))
+            restarted = False
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+                post_frames.append(fr)
+                if (
+                    fr.get("type") == "ack"
+                    and isinstance(fr.get("queued"), dict)
+                    and fr["queued"].get("kind") == "restart"
+                ):
+                    restarted = True
+                    continue
+                if restarted and fr.get("type") == "snapshot":
+                    post_ticks.append(int(fr["tick"]))
+                if restarted and fr.get("type") == "end":
+                    break
+
+        await asyncio.wait_for(server, timeout=10)
+        return post_ticks, post_frames
+
+    post_ticks, post_frames = asyncio.run(scenario())
+    assert post_ticks == [0, 1, 2, 3, 4], f"Restart post-end attendu [0..4], reçu {post_ticks}"
+    assert any(f.get("type") == "hello" for f in post_frames)
+    assert any(f.get("type") == "world" for f in post_frames)
+    assert post_frames[-1]["type"] == "end"
+
+
 

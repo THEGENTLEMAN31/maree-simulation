@@ -617,9 +617,21 @@ func _offline_world3d() -> void:
 	_check((w._level_nodes["L1"] if w._level_nodes.has("L1") else {"root": w}).has("root"), "3D niveau : bascule d'étage sans erreur")
 	w.set_floor_mode("cut")
 
-	# évacuation
+	# évacuation : reste visible, marche vers la place extérieure (5.5–12.0 m) + anneau émeraude
 	w._handle(JSON.stringify({"v": 3, "type": "evacuated", "agent": "3"}))
-	_check(w._evacuated == 1 and (w._actors["A03"] as Node3D).evacuated, "3D evacuated : compteur + personnage retiré")
+	var a3_evac: Node3D = w._actors["A03"]
+	_check(w._evacuated == 1 and a3_evac.evacuated and a3_evac.visible, "3D evacuated : compteur + reste visible")
+	_check(w._ext_assigned.has("A03") and not a3_evac.ext_waypoints.is_empty(), "3D evacuated : point de rassemblement extérieur assigné")
+	var ext_target: Vector3 = a3_evac.ext_waypoints[a3_evac.ext_waypoints.size() - 1]
+	_check(not w._bounds.has_point(Vector2(ext_target.x, ext_target.z)), "3D evacuated : point de rassemblement hors du bâtiment")
+	for _step_i in range(40):
+		w._update_actors(0.3, float(_step_i) * 0.3)
+	_check(a3_evac.visible and not w._bounds.has_point(Vector2(a3_evac.position.x, a3_evac.position.z)), "3D evacuated : marche jusque sur le parvis extérieur")
+	_check(a3_evac.ring_mat.albedo_color.g > 0.65, "3D evacuated : anneau vert émeraude de sécurité")
+
+	# restart même run_id & même world_id : ack(restart) remet à zéro acteurs, évacués, tick et parvis
+	w._handle(JSON.stringify({"v": 3, "type": "ack", "run_id": w._run_id, "queued": {"kind": "restart", "world": w._world_id, "level": "L0"}}))
+	_check(w._actors.is_empty() and w._evacuated == 0 and w._tick == 0 and w._ext_assigned.is_empty(), "3D restart : ack(restart) remet tout à zéro même à run_id identique")
 
 	# switch_world : charge utile envoyée au serveur
 	w._world_pick.select(1)

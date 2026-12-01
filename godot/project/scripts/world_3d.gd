@@ -147,8 +147,16 @@ class Actor extends Node3D:
 	var selected := false
 	var level_id := "L0"
 	var snapped := false
+	var ext_waypoints: Array[Vector3] = []
+	var ext_arrived := false
+	var ext_look_at := Vector3.ZERO
+	var ext_wave_next := 0.0
+	var ext_wave_period := 11.0
 
 	func step(delta: float, now: float, face_to: Variant) -> void:
+		chevron.visible = true
+		ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		chev_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 		var prev := position
 		if not snapped:
 			position = goal
@@ -188,6 +196,63 @@ class Actor extends Node3D:
 			var k := 0.5 + 0.5 * sin(now * 6.0)
 			threat_mat.albedo_color = Color(1.0, 0.18, 0.18, 0.35 + 0.5 * k)
 			threat.scale = Vector3.ONE * (1.0 + 0.25 * k)
+
+	func step_evacuated(delta: float, now: float) -> void:
+		visible = true
+		threatened = false
+		threat.visible = false
+		ring_mat.albedo_color = Color(0.06, 0.73, 0.51, 0.72)
+		ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		if not ext_arrived and not ext_waypoints.is_empty():
+			chevron.visible = true
+			chev_mat.albedo_color = Color(0.06, 0.73, 0.51, 0.65)
+			chev_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var wp := ext_waypoints[0]
+			var to_wp := wp - position
+			var hdist := Vector2(to_wp.x, to_wp.z).length()
+			if delta > 0.0:
+				if hdist <= 0.14:
+					position = wp
+					ext_waypoints.remove_at(0)
+					if ext_waypoints.is_empty():
+						ext_arrived = true
+						ext_wave_next = now + ext_wave_period * 0.45
+						chevron.visible = false
+				else:
+					var walk_spd := 1.5
+					var step_d := minf(walk_spd * delta, hdist)
+					var dir := Vector2(to_wp.x, to_wp.z) / maxf(hdist, 0.0001)
+					var next_y := lerpf(position.y, wp.y, clampf(step_d / maxf(hdist, 0.0001), 0.0, 1.0))
+					position = Vector3(position.x + dir.x * step_d, next_y, position.z + dir.y * step_d)
+					speed = walk_spd
+					yaw = lerp_angle(yaw, atan2(dir.x, dir.y), 1.0 - exp(-delta * 10.0))
+					ground_yaw = yaw
+					chevron.rotation.y = ground_yaw
+					body.rotation.y = yaw
+					phase += delta * (4.0 + speed * 3.0)
+					_play("walk")
+			else:
+				speed = 0.0
+				_play("idle")
+		else:
+			ext_arrived = true
+			chevron.visible = false
+			speed = 0.0
+			vel = Vector3.ZERO
+			var look_d := Vector2(ext_look_at.x - position.x, ext_look_at.z - position.z)
+			if look_d.length() > 0.2:
+				var target_yaw := atan2(look_d.x, look_d.y)
+				yaw = lerp_angle(yaw, target_yaw, 1.0 - exp(-maxf(delta, 0.016) * 6.0))
+			body.rotation.y = yaw
+			if delta > 0.0 and now >= ext_wave_next and roles.has("emote"):
+				emote_until = now + 1.8
+				ext_wave_next = now + ext_wave_period
+			_play("emote" if emote_until > now else "idle")
+		if fallback_rig:
+			body.position.y = absf(sin(phase)) * 0.06 * clampf(speed, 0.0, 2.0) if not ext_arrived else 0.0
+			body.rotation.z = sin(phase) * 0.05 * clampf(speed, 0.0, 2.0) if not ext_arrived else 0.0
+		var s := 1.28 if selected else 1.0
+		ring.scale = ring.scale.lerp(Vector3(s, 1, s), 1.0 - exp(-maxf(delta, 0.016) * 10.0))
 
 	func _play(role: String) -> void:
 		if role == cur_role:
@@ -237,6 +302,8 @@ var _speech_links: Array = []
 var _last_click_m := Vector2(-1.0, -1.0)
 var _dossier_dirty := true
 var _dossier_t := 0.0
+var _ext_spots: Array[Vector2] = []
+var _ext_assigned: Dictionary = {}     # aid -> {waypoints, look_at, wave_period}
 
 # --- monde 3D ---------------------------------------------------------
 var _world_root: Node3D
@@ -655,7 +722,7 @@ func _update_camera(delta: float) -> void:
 			_pan(mv.normalized() * delta * _d_dist * 0.7)
 	if _cam_mode == "follow":
 		var a: Actor = _actors.get(_selected)
-		if a == null or a.evacuated:
+		if a == null or not a.visible:
 			release_follow()
 		else:
 			_d_target = a.position + Vector3(0, 1.25, 0)
@@ -685,8 +752,8 @@ func _pan(v: Vector2) -> void:
 	var right := Vector3(cos(_d_yaw), 0, -sin(_d_yaw))
 	var fwd := Vector3(-sin(_d_yaw), 0, -cos(_d_yaw))
 	_d_target += right * v.x + fwd * -v.y
-	_d_target.x = clampf(_d_target.x, _bounds.position.x - 10.0, _bounds.end.x + 10.0)
-	_d_target.z = clampf(_d_target.z, _bounds.position.y - 10.0, _bounds.end.y + 10.0)
+	_d_target.x = clampf(_d_target.x, _bounds.position.x - 18.0, _bounds.end.x + 18.0)
+	_d_target.z = clampf(_d_target.z, _bounds.position.y - 18.0, _bounds.end.y + 18.0)
 
 
 ## Public (capture / tests) : "overview" | "followup" | "closeup"
@@ -843,7 +910,7 @@ func _click(pos: Vector2) -> void:
 	var best_t := INF
 	for aid in _actors:
 		var a: Actor = _actors[aid]
-		if a.evacuated or not a.visible:
+		if not a.visible:
 			continue
 		var c := a.position + Vector3(0, 0.9, 0)
 		var t := (c - from).dot(dir)
@@ -951,7 +1018,10 @@ func _handle(text: String) -> void:
 			_handle_dossier(m)
 		"ack":
 			var q: Variant = m.get("queued", {})
-			_note("✔ %s en file" % (_s(q as Dictionary, "kind", "?") if typeof(q) == TYPE_DICTIONARY else _s(m, "kind", "?")))
+			var kind := _s(q as Dictionary, "kind", _s(m, "kind", "")) if typeof(q) == TYPE_DICTIONARY else _s(m, "kind", "")
+			if kind in ["restart", "switch_world", "replay_session"]:
+				_reset_run_state()
+			_note("✔ %s en file" % (kind if not kind.is_empty() else "?"))
 		"error":
 			var msg := _s(m, "reason", "")
 			if msg.is_empty() and typeof(m.get("error")) == TYPE_DICTIONARY:
@@ -970,6 +1040,16 @@ func _handle(text: String) -> void:
 
 
 func _handle_hello(m: Dictionary) -> void:
+	var new_run := _s(m, "run_id")
+	var wi: Variant = m.get("world", {})
+	var wid := _world_id
+	var wlevels: Array = []
+	if typeof(wi) == TYPE_DICTIONARY:
+		wid = _s(wi as Dictionary, "id", wid)
+		if typeof((wi as Dictionary).get("levels")) == TYPE_ARRAY:
+			wlevels = (wi as Dictionary)["levels"]
+	if (wid != _world_id and not _world_id.is_empty()) or (new_run != _run_id and not _run_id.is_empty()):
+		_reset_run_state()
 	_protocol_v = 3
 	_caps = m.get("capabilities", []) if typeof(m.get("capabilities")) == TYPE_ARRAY else []
 	_live = ("inject" in _caps) if m.has("capabilities") else bool(m.get("live", false))
@@ -981,16 +1061,6 @@ func _handle_hello(m: Dictionary) -> void:
 		_sim_speed = clampf(float(m.get("speed", 1.0)), 0.25, 4.0)
 	if typeof(m.get("saved_sessions")) == TYPE_ARRAY:
 		_saved_sessions = m["saved_sessions"]
-	var new_run := _s(m, "run_id")
-	var wi: Variant = m.get("world", {})
-	var wid := _world_id
-	var wlevels: Array = []
-	if typeof(wi) == TYPE_DICTIONARY:
-		wid = _s(wi as Dictionary, "id", wid)
-		if typeof((wi as Dictionary).get("levels")) == TYPE_ARRAY:
-			wlevels = (wi as Dictionary)["levels"]
-	if (wid != _world_id and not _world_id.is_empty()) or (new_run != _run_id and not _run_id.is_empty()):
-		_reset_run_state()
 	_run_id = new_run
 	_world_id = wid
 	var lvl := _s(m, "level")
@@ -1060,8 +1130,10 @@ func restart_simulation() -> void:
 		_launch_demo_world(_world_id, _sim_level)
 		_show_toast("↺ Simulation redémarrée")
 		return
-	_send({"type": "restart"})
-	_show_toast("↺ Redémarrage demandé")
+	if _send({"type": "restart"}):
+		_show_toast("↺ Redémarrage demandé")
+	else:
+		_show_toast("✖ Hors-ligne : redémarrage impossible")
 
 
 func toggle_pause() -> void:
@@ -1130,13 +1202,35 @@ func _reset_run_state() -> void:
 	_smoke.clear()
 	_snap.clear()
 	_speech_links.clear()
+	for w in _waves:
+		var wn: MeshInstance3D = w.get("node")
+		if wn != null:
+			wn.queue_free()
+	_waves.clear()
 	_ind.clear()
 	_evacuated = 0
+	_total_agents = 0
+	_tick = 0
 	_selected = ""
 	_dossier = {}
+	_dossier_dirty = true
 	_announcement = ""
+	_announcement_at = -1000.0
+	_ext_spots.clear()
+	_ext_assigned.clear()
 	_clear_smoke_fx()
+	if _overlay_drawn:
+		_overlay_mesh.clear_surfaces()
+		_overlay_drawn = false
+	if _perception != null:
+		_perception.visible = false
+	if _callout != null:
+		_callout.visible = false
+	if _click_marker != null:
+		_click_marker.visible = false
+	_last_click_m = Vector2(-1.0, -1.0)
 	release_follow()
+	_refresh_exit_options()
 
 
 func _handle_world(m: Dictionary) -> void:
@@ -1248,10 +1342,7 @@ func _handle_evacuated(m: Dictionary) -> void:
 	_agents[aid] = e
 	var a: Actor = _actors.get(aid)
 	if a != null:
-		a.evacuated = true
-		a.visible = false
-	if _selected == aid:
-		release_follow()
+		_mark_actor_evacuated(a, e)
 
 
 func _handle_hazard(m: Dictionary) -> void:
@@ -1589,8 +1680,7 @@ func _demo_step(delta: float) -> void:
 				_evacuated += 1
 				var a0: Actor = _actors.get(aid)
 				if a0 != null:
-					a0.evacuated = true
-					a0.visible = false
+					_mark_actor_evacuated(a0, e)
 				continue
 			var step := to.normalized() * float(d["speed"]) * dt
 			var np := p + step
@@ -1740,6 +1830,8 @@ func build_world(world: Dictionary) -> void:
 	_build_hazard_markers(world)
 	if _sim_level.is_empty() or not _level_nodes.has(_sim_level):
 		_sim_level = _s(levels[0], "id", "L0") if not levels.is_empty() else "L0"
+	if _floor_mode != "cut" and not _level_nodes.has(_floor_mode):
+		_floor_mode = _sim_level
 	_apply_floor_mode()
 	_frame_overview()
 	_apply_camera_now()
@@ -2678,7 +2770,10 @@ func _build_exit(root: Node3D, ex: Dictionary, lid: String, centroid: Vector2, _
 	gate.add_child(lab)
 	var c3 := Vector3(mid.x, float((_level_nodes[lid] as Dictionary)["elev"]), mid.y)
 	_exit_center[eid] = c3
-	_exit_nodes[eid] = {"mats": mats, "badge_mat": bmat, "label": lab, "center": c3, "level": lid, "width": float(ex.get("width", 2.0))}
+	_exit_nodes[eid] = {
+		"mats": mats, "badge_mat": bmat, "label": lab, "center": c3, "level": lid,
+		"width": float(ex.get("width", 2.0)), "mid": mid, "normal": nrm, "along": along,
+	}
 
 
 func _update_exits(now: float) -> void:
@@ -2811,7 +2906,10 @@ func _apply_floor_mode() -> void:
 			(lb as Node3D).visible = not ghost_upper
 	for k in _actors:
 		var a: Actor = _actors[k]
-		a.visible = not a.evacuated and _level_nodes.has(a.level_id) and (_level_nodes[a.level_id]["root"] as Node3D).visible
+		if a.evacuated:
+			a.visible = true
+		else:
+			a.visible = _level_nodes.has(a.level_id) and (_level_nodes[a.level_id]["root"] as Node3D).visible
 	for k in _pills:
 		(_pills[k] as Button).set_pressed_no_signal(k == _floor_mode)
 
@@ -3483,7 +3581,133 @@ func _belief_color(b: String) -> Color:
 
 
 func _apply_belief(a: Actor, e: Dictionary) -> void:
+	if a.evacuated:
+		a.ring_mat.albedo_color = Color(0.06, 0.73, 0.51, 0.72)
+		a.ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		return
 	a.set_belief(_belief_color(_s(e, "belief")))
+
+
+func _closest_exit_for_evac(pos2: Vector2, level_id: String) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := INF
+	for eid in _exit_nodes:
+		var info: Dictionary = _exit_nodes[eid]
+		if _s(info, "level", level_id) != level_id:
+			continue
+		var mid: Vector2 = info.get("mid", Vector2(float((info["center"] as Vector3).x), float((info["center"] as Vector3).z)))
+		var d := pos2.distance_to(mid)
+		if d < best_d:
+			best_d = d
+			best = info
+	if best.is_empty():
+		for eid in _exit_nodes:
+			var info: Dictionary = _exit_nodes[eid]
+			var mid: Vector2 = info.get("mid", Vector2(float((info["center"] as Vector3).x), float((info["center"] as Vector3).z)))
+			var d := pos2.distance_to(mid)
+			if d < best_d:
+				best_d = d
+				best = info
+	return best
+
+
+func _assign_exterior_spot(aid: String, last_pos: Vector2, level_id: String) -> Dictionary:
+	if _ext_assigned.has(aid):
+		return _ext_assigned[aid]
+	var ex := _closest_exit_for_evac(last_pos, level_id)
+	var mid: Vector2
+	var nrm: Vector2
+	var along: Vector2
+	if not ex.is_empty() and ex.has("mid") and ex.has("normal"):
+		mid = ex["mid"]
+		nrm = (ex["normal"] as Vector2).normalized()
+		along = (ex.get("along", Vector2(-nrm.y, nrm.x)) as Vector2).normalized()
+	else:
+		var c := _bounds.get_center()
+		mid = last_pos
+		nrm = (last_pos - c).normalized()
+		if nrm.length() < 0.01:
+			nrm = Vector2(0.0, 1.0)
+		along = Vector2(-nrm.y, nrm.x)
+	var salt := 0
+	for ch in aid.to_utf8_buffer():
+		salt = (salt * 31 + int(ch)) % 1000003
+	var rng := RandomNumberGenerator.new()
+	rng.seed = salt + 137
+	var rows := [6.0, 7.3, 8.6, 9.9, 11.2]
+	var cols := [0.0, -1.25, 1.25, -2.5, 2.5, -3.75, 3.75, -5.0, 5.0, -6.25, 6.25, -7.5, 7.5]
+	var slots: Array = []
+	for r in rows:
+		for c_off in cols:
+			slots.append([float(r), float(c_off)])
+	var start_idx := salt % slots.size()
+	var chosen := mid + nrm * 8.0
+	var placed := false
+	for min_sep in [0.95, 0.70, 0.45]:
+		for i in range(slots.size()):
+			var slot: Array = slots[(start_idx + i) % slots.size()]
+			var d_out := clampf(float(slot[0]) + rng.randf_range(-0.35, 0.35), 5.5, 12.0)
+			var lat := float(slot[1]) + rng.randf_range(-0.28, 0.28)
+			var cand := mid + nrm * d_out + along * lat
+			if _bounds.size != Vector2.ZERO and _bounds.grow(4.2).has_point(cand):
+				continue
+			var ok := true
+			for sp in _ext_spots:
+				if cand.distance_to(sp) < min_sep:
+					ok = false
+					break
+			if ok:
+				chosen = cand
+				placed = true
+				break
+		if placed:
+			break
+	if not placed:
+		var angle := float(salt % 360) * 0.017453
+		chosen = mid + nrm * rng.randf_range(6.0, 11.8) + along * (cos(angle) * 6.5)
+	_ext_spots.append(chosen)
+	var plaza_y := -0.02 if _bounds.grow(6.0).has_point(chosen) else -0.06
+	var wps: Array[Vector3] = []
+	var door_elev := _elev_of(level_id)
+	var past_door := (last_pos - mid).dot(nrm) > 1.1
+	if not past_door:
+		var door_2d := mid + nrm * 1.4
+		wps.append(Vector3(door_2d.x, door_elev, door_2d.y))
+	wps.append(Vector3(chosen.x, plaza_y, chosen.y))
+	var res := {
+		"waypoints": wps,
+		"look_at": Vector3(mid.x, plaza_y, mid.y),
+		"wave_period": 9.0 + float(salt % 7),
+	}
+	_ext_assigned[aid] = res
+	return res
+
+
+func _mark_actor_evacuated(a: Actor, e: Dictionary) -> void:
+	var was_evac := a.evacuated
+	a.evacuated = true
+	a.visible = true
+	a.threatened = false
+	a.threat.visible = false
+	a.ring_mat.albedo_color = Color(0.06, 0.73, 0.51, 0.72)
+	a.ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if was_evac and _ext_assigned.has(a.aid):
+		return
+	var last_pos := Vector2(a.position.x, a.position.z) if a.snapped else Vector2(a.goal.x, a.goal.z)
+	if last_pos == Vector2.ZERO and typeof(e.get("pos")) == TYPE_ARRAY and (e["pos"] as Array).size() >= 2:
+		var ep: Array = e["pos"]
+		last_pos = Vector2(float(ep[0]), float(ep[1]))
+	if not a.snapped and last_pos != Vector2.ZERO:
+		a.position = Vector3(last_pos.x, _elev_of(a.level_id), last_pos.y)
+		a.snapped = true
+	var assign := _assign_exterior_spot(a.aid, last_pos, a.level_id)
+	var wps_copy: Array[Vector3] = []
+	for wp in assign["waypoints"]:
+		wps_copy.append(wp as Vector3)
+	a.ext_waypoints = wps_copy
+	a.ext_look_at = assign["look_at"]
+	a.ext_wave_period = float(assign["wave_period"])
+	a.ext_arrived = false
 
 
 func _apply_position(aid: String, e: Dictionary) -> void:
@@ -3497,16 +3721,16 @@ func _apply_position(aid: String, e: Dictionary) -> void:
 		_actors[aid] = a
 		a.selected = (aid == _selected)
 		_apply_belief(a, e)
-		if bool(e.get("evacuated", false)):
-			a.evacuated = true
-			a.visible = false
 	a.level_id = lid
+	if bool(e.get("evacuated", false)) or a.evacuated:
+		_mark_actor_evacuated(a, e)
+		return
 	a.goal = Vector3(float(p[0]), _elev_of(lid), float(p[1]))
 	_refresh_threat(a)
 
 
 func _refresh_threat(a: Actor) -> void:
-	if _smoke.is_empty():
+	if a.evacuated or _smoke.is_empty():
 		a.threatened = false
 		return
 	var sp: Vector2 = _smoke["pos"]
@@ -3514,9 +3738,11 @@ func _refresh_threat(a: Actor) -> void:
 
 
 func _update_actors(delta: float, now: float) -> void:
+	var ext_delta := 0.0 if _paused else delta * clampf(_sim_speed, 0.5, 4.0)
 	for aid in _actors:
 		var a: Actor = _actors[aid]
 		if a.evacuated:
+			a.step_evacuated(ext_delta, now)
 			continue
 		var e: Dictionary = _agents.get(aid, {})
 		var face: Variant = null

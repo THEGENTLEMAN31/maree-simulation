@@ -865,6 +865,7 @@ async def serve_simulation(
         default=60,
     )
     current_seed = int(getattr(sim, "seed", 7))
+    current_tick_seconds = float(getattr(sim, "tick_seconds", 2.0))
 
     async def _wait_if_paused() -> None:
         while broadcaster.paused:
@@ -952,18 +953,30 @@ async def serve_simulation(
             await broadcaster.connected.wait()
 
         sim_task: asyncio.Task[None] = asyncio.create_task(run_sim_loop(current_sim, current_timesteps))
+        pending_cmd: tuple[Any, dict[str, Any]] | None = None
 
         while True:
-            switch_waiter: asyncio.Task[tuple[Any, dict[str, Any]]] = asyncio.create_task(
-                switch_queue.get()
-            )
-            done, _ = await asyncio.wait(
-                [sim_task, switch_waiter],
-                return_when=asyncio.FIRST_COMPLETED,
-            )
+            if pending_cmd is not None:
+                ws, cmd = pending_cmd
+                pending_cmd = None
+                got_switch = True
+            else:
+                switch_waiter: asyncio.Task[tuple[Any, dict[str, Any]]] = asyncio.create_task(
+                    switch_queue.get()
+                )
+                done, _ = await asyncio.wait(
+                    [sim_task, switch_waiter],
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+                got_switch = switch_waiter in done
+                if got_switch:
+                    ws, cmd = switch_waiter.result()
+                else:
+                    switch_waiter.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await switch_waiter
 
-            if switch_waiter in done:
-                ws, cmd = switch_waiter.result()
+            if got_switch:
                 if not sim_task.done():
                     sim_task.cancel()
                     with contextlib.suppress(asyncio.CancelledError):
@@ -1056,6 +1069,7 @@ async def serve_simulation(
                             n_agents=n_agents_val,
                             policy=policy_arg,
                             ticks=current_ticks,
+                            tick_seconds=current_tick_seconds,
                             seed=current_seed,
                         )
                 except Exception as exc:
@@ -1099,10 +1113,6 @@ async def serve_simulation(
 
                 sim_task = asyncio.create_task(run_sim_loop(current_sim, current_timesteps))
             else:
-                switch_waiter.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await switch_waiter
-
                 if hold_s > 0:
                     loop = asyncio.get_running_loop()
                     deadline = loop.time() + hold_s
@@ -1113,10 +1123,9 @@ async def serve_simulation(
                             break
                         wait_timeout = max(0.05, deadline - now) if now < deadline else 0.1
                         try:
-                            ws, cmd = await asyncio.wait_for(
+                            pending_cmd = await asyncio.wait_for(
                                 switch_queue.get(), timeout=wait_timeout
                             )
-                            await switch_queue.put((ws, cmd))
                             restarted = True
                             break
                         except TimeoutError:
