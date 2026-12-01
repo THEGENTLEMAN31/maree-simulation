@@ -35,9 +35,21 @@ def _base(env: EventEnvelope) -> dict[str, Any]:
     }
 
 
-def hello_frame(run_id: str, world: WorldSpec, world_hash: str, nd_agents: int = 0) -> dict[str, Any]:
+def hello_frame(
+    run_id: str,
+    world: WorldSpec,
+    world_hash: str,
+    nd_agents: int = 0,
+    level: str | None = None,
+    available_worlds: list[dict[str, Any]] | None = None,
+    policy: str | None = None,
+    can_switch_world: bool = False,
+) -> dict[str, Any]:
     """Première trame : identité du run et capacités du serveur."""
-    return {
+    capabilities = ["snapshot", "event", "agent_dossier", "inject"]
+    if can_switch_world or available_worlds is not None:
+        capabilities.append("switch_world")
+    frame: dict[str, Any] = {
         "v": PROTOCOL_VERSION,
         "schema": EVENT_SCHEMA_ID,
         "type": "hello",
@@ -45,8 +57,15 @@ def hello_frame(run_id: str, world: WorldSpec, world_hash: str, nd_agents: int =
         "world": {"id": world.id, "hash": world_hash, "levels": [lv.id for lv in world.levels]},
         "protocol_version": PROTOCOL_VERSION,
         "agents": nd_agents,
-        "capabilities": ["snapshot", "event", "agent_dossier", "inject"],
+        "capabilities": capabilities,
     }
+    if level is not None:
+        frame["level"] = level
+    if policy is not None:
+        frame["policy"] = policy
+    if available_worlds is not None:
+        frame["available_worlds"] = available_worlds
+    return frame
 
 
 def world_frame(world: WorldSpec, world_hash: str) -> dict[str, Any]:
@@ -60,6 +79,19 @@ def world_frame(world: WorldSpec, world_hash: str) -> dict[str, Any]:
         "levels": [
             {
                 "id": lv.id,
+                "elevation": lv.elevation,
+                "height": lv.height,
+                "outline": [list(p) for p in lv.outline],
+                "holes": [[list(p) for p in h] for h in lv.holes],
+                "obstacles": [
+                    {
+                        "id": o.id,
+                        "polygon": [list(p) for p in o.polygon],
+                        "height": o.height,
+                        "kind": o.kind,
+                    }
+                    for o in lv.obstacles
+                ],
                 "exits": [
                     {"id": e.id, "segment": [list(p) for p in e.segment], "width": e.width}
                     for e in lv.exits
@@ -67,6 +99,15 @@ def world_frame(world: WorldSpec, world_hash: str) -> dict[str, Any]:
                 "spaces": [
                     {"id": s.id, "kind": s.kind, "polygon": [list(p) for p in s.polygon]}
                     for s in lv.spaces
+                ],
+                "hazards": [
+                    {
+                        "id": h.id,
+                        "position": list(h.position),
+                        "kind": h.kind,
+                    }
+                    for h in world.hazards
+                    if h.level == lv.id
                 ],
             }
             for lv in world.levels
@@ -120,6 +161,10 @@ def frame_for(env: EventEnvelope) -> dict[str, Any]:
         frame.update(type="snapshot", tick=env.t_trait, agents=d.get("agents", {}))
     elif t == "world.smoke":
         frame.update(type="hazard", source="smoke", visible=d.get("visible", True))
+        if d.get("origin") is not None:
+            frame["origin"] = d["origin"]
+        if d.get("radius") is not None:
+            frame["radius"] = d["radius"]
     elif t == "world.announcement":
         frame.update(type="message", emitter="autorite", content=d.get("text"))
     elif t == "agent.evacuated":

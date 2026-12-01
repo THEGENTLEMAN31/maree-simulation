@@ -35,6 +35,13 @@ produite par un modèle. Les archives Kenney sont signées CC0 dans leur
 | `sign` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/platformer-kit> | 2026-11-25 |
 | `exit` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/game-icons> | 2026-11-25 |
 | `exitRight` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/game-icons> | 2026-11-25 |
+| `character-soldier` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `character-worker` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `character-male-a` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `character-male-b` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `character-female-a` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `character-female-b` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `mini-characters-colormap` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
 
 ## Fichiers téléchargés (une ligne par fichier)
 
@@ -106,6 +113,13 @@ produite par un modèle. Les archives Kenney sont signées CC0 dans leur
 | `models/kenney/platformer-kit/sign.glb` | `sign` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/platformer-kit> | 2026-11-25 |
 | `signage/kenney_game_icons/exit.png` | `exit` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/game-icons> | 2026-11-25 |
 | `signage/kenney_game_icons/exitRight.png` | `exitRight` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/game-icons> | 2026-11-25 |
+| `models/kenney/mini-characters/character-soldier.glb` | `character-soldier` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `models/kenney/mini-characters/character-worker.glb` | `character-worker` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `models/kenney/mini-characters/character-male-a.glb` | `character-male-a` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `models/kenney/mini-characters/character-male-b.glb` | `character-male-b` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `models/kenney/mini-characters/character-female-a.glb` | `character-female-a` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `models/kenney/mini-characters/character-female-b.glb` | `character-female-b` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `models/kenney/mini-characters/Textures/colormap.png` | `mini-characters-colormap` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
 
 Licences : Poly Haven <https://polyhaven.com/license>, ambientCG
 <https://ambientcg.com/license>, CC0 1.0

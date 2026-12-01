@@ -2,10 +2,10 @@
   "version": 1,
   "generated": "2026-11-25",
   "scope": "Assets intérieurs (centre commercial / musée) — téléchargés, jamais générés",
-  "total_assets": 24,
-  "total_files": 66,
+  "total_assets": 31,
+  "total_files": 73,
   "license_summary": {
-    "CC0-1.0": 24
+    "CC0-1.0": 31
   },
   "sources": [
     "https://polyhaven.com/",
@@ -420,6 +420,125 @@
       "pack": "game-icons",
       "source_archive": "https://kenney.nl/assets/game-icons",
       "source_entry": "PNG/White/2x/exitRight.png"
+    },
+    {
+      "id": "character-soldier",
+      "path": "models/kenney/mini-characters/character-soldier.glb",
+      "files": [
+        "models/kenney/mini-characters/character-soldier.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Kenney (Kenney Vleugels)",
+      "source": "https://kenney.nl/assets/mini-characters-1",
+      "date_downloaded": "2026-11-30",
+      "usage_prevu": "Modèle 3D humanoïde articulé CC0 pour les agents sécurité / encadrants.",
+      "pack": "mini-characters-1",
+      "source_archive": "https://kenney.nl/assets/mini-characters-1",
+      "source_entry": "Models/GLB format/character-soldier.glb"
+    },
+    {
+      "id": "character-worker",
+      "path": "models/kenney/mini-characters/character-worker.glb",
+      "files": [
+        "models/kenney/mini-characters/character-worker.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Kenney (Kenney Vleugels)",
+      "source": "https://kenney.nl/assets/mini-characters-1",
+      "date_downloaded": "2026-11-30",
+      "usage_prevu": "Modèle 3D humanoïde articulé CC0 pour les agents techniques / personnel.",
+      "pack": "mini-characters-1",
+      "source_archive": "https://kenney.nl/assets/mini-characters-1",
+      "source_entry": "Models/GLB format/character-worker.glb"
+    },
+    {
+      "id": "character-male-a",
+      "path": "models/kenney/mini-characters/character-male-a.glb",
+      "files": [
+        "models/kenney/mini-characters/character-male-a.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Kenney (Kenney Vleugels)",
+      "source": "https://kenney.nl/assets/mini-characters-1",
+      "date_downloaded": "2026-11-30",
+      "usage_prevu": "Modèle 3D humanoïde articulé CC0 pour les agents habitués / réguliers.",
+      "pack": "mini-characters-1",
+      "source_archive": "https://kenney.nl/assets/mini-characters-1",
+      "source_entry": "Models/GLB format/character-male-a.glb"
+    },
+    {
+      "id": "character-male-b",
+      "path": "models/kenney/mini-characters/character-male-b.glb",
+      "files": [
+        "models/kenney/mini-characters/character-male-b.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Kenney (Kenney Vleugels)",
+      "source": "https://kenney.nl/assets/mini-characters-1",
+      "date_downloaded": "2026-11-30",
+      "usage_prevu": "Modèle 3D humanoïde articulé CC0 pour les agents groupe / famille.",
+      "pack": "mini-characters-1",
+      "source_archive": "https://kenney.nl/assets/mini-characters-1",
+      "source_entry": "Models/GLB format/character-male-b.glb"
+    },
+    {
+      "id": "character-female-a",
+      "path": "models/kenney/mini-characters/character-female-a.glb",
+      "files": [
+        "models/kenney/mini-characters/character-female-a.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Kenney (Kenney Vleugels)",
+      "source": "https://kenney.nl/assets/mini-characters-1",
+      "date_downloaded": "2026-11-30",
+      "usage_prevu": "Modèle 3D humanoïde articulé CC0 pour les agents visiteurs / primo-arrivants.",
+      "pack": "mini-characters-1",
+      "source_archive": "https://kenney.nl/assets/mini-characters-1",
+      "source_entry": "Models/GLB format/character-female-a.glb"
+    },
+    {
+      "id": "character-female-b",
+      "path": "models/kenney/mini-characters/character-female-b.glb",
+      "files": [
+        "models/kenney/mini-characters/character-female-b.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Kenney (Kenney Vleugels)",
+      "source": "https://kenney.nl/assets/mini-characters-1",
+      "date_downloaded": "2026-11-30",
+      "usage_prevu": "Modèle 3D humanoïde articulé CC0 pour les agents famille / civils.",
+      "pack": "mini-characters-1",
+      "source_archive": "https://kenney.nl/assets/mini-characters-1",
+      "source_entry": "Models/GLB format/character-female-b.glb"
+    },
+    {
+      "id": "mini-characters-colormap",
+      "path": "models/kenney/mini-characters/Textures/colormap.png",
+      "files": [
+        "models/kenney/mini-characters/Textures/colormap.png"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Kenney (Kenney Vleugels)",
+      "source": "https://kenney.nl/assets/mini-characters-1",
+      "date_downloaded": "2026-11-30",
+      "usage_prevu": "Palette de texture partagée pour les modèles Kenney Mini Characters.",
+      "pack": "mini-characters-1",
+      "source_archive": "https://kenney.nl/assets/mini-characters-1",
+      "source_entry": "Models/GLB format/Textures/colormap.png"
     }
   ]
 }

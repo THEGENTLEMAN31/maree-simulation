@@ -15,6 +15,9 @@ extends SceneTree
 ##                                      (défaut : <dépôt>/captures/)
 ##   MAREE_CAPTURE_FRAMES               frames à attendre (défaut 30)
 ##   MAREE_CAPTURE_WAIT_S               secondes à attendre en plus (défaut 0)
+##   MAREE_CAMERA_MODE                  overview | followup | closeup (scène 3D)
+##   MAREE_SELECT_AGENT                 ex. A01 : sélectionne l'agent (scène 3D)
+##   MAREE_SWITCH_WORLD                 ex. museum_aubel : change de monde (scène 3D)
 ##
 ## Le client lit aussi MAREE_WS_URL et MAREE_SELECT (voir scripts/main.gd).
 
@@ -28,6 +31,12 @@ var _start_ms := 0
 var _path := ""
 var _target: SubViewport
 var _done := false
+var _scene_node: Node
+var _want_world := ""
+var _want_select := ""
+var _want_cam := ""
+var _applied_world := false
+var _applied_select := false
 
 
 func _initialize() -> void:
@@ -41,13 +50,23 @@ func _initialize() -> void:
 	_target = SubViewport.new()
 	_target.size = Vector2i(width, height)
 	_target.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_target.own_world_3d = true
 	root.add_child(_target)
 
 	var scene_path := OS.get_environment("MAREE_SCENE")
 	if scene_path.is_empty():
-		# `--view=top` (ou MAREE_VIEW=top) capture l'ancien rendu 2D.
-		if OS.get_environment("MAREE_VIEW") == "top":
+		var view_arg := OS.get_environment("MAREE_VIEW")
+		if view_arg.is_empty():
+			for a in OS.get_cmdline_user_args():
+				if a.begins_with("--view="):
+					view_arg = a.split("=")[1]
+			for a in OS.get_cmdline_args():
+				if a.begins_with("--view="):
+					view_arg = a.split("=")[1]
+		if view_arg == "top":
 			scene_path = "res://scenes/top.tscn"
+		elif view_arg == "iso":
+			scene_path = "res://scenes/iso.tscn"
 		else:
 			scene_path = "res://scenes/main.tscn"
 	var scene: PackedScene = load(scene_path) as PackedScene
@@ -55,7 +74,13 @@ func _initialize() -> void:
 		push_error("capture : %s introuvable" % scene_path)
 		quit(1)
 		return
-	_target.add_child(scene.instantiate())
+	_scene_node = scene.instantiate()
+	_target.add_child(_scene_node)
+	_want_world = OS.get_environment("MAREE_SWITCH_WORLD")
+	_want_select = OS.get_environment("MAREE_SELECT_AGENT")
+	_want_cam = OS.get_environment("MAREE_CAMERA_MODE")
+	_applied_world = _want_world.is_empty()
+	_applied_select = _want_select.is_empty()
 	print("capture : %dx%d · %d frames · %s · %s" % [width, height, _needed, scene_path, _path])
 
 
@@ -63,6 +88,7 @@ func _process(_delta: float) -> bool:
 	if _done:
 		return true
 	_frames += 1
+	_drive_scene()
 	if _frames < _needed or Time.get_ticks_msec() - _start_ms < _wait_ms:
 		return false
 
@@ -101,6 +127,22 @@ func _process(_delta: float) -> bool:
 	_done = true
 	quit(0)
 	return true
+
+
+## Pilote la scène 3D (monde, agent, caméra) sans toucher à son code.
+func _drive_scene() -> void:
+	if _scene_node == null or not _scene_node.has_method("select_agent"):
+		return
+	if not _applied_world and _frames >= 5:
+		_scene_node.call("request_switch_world", _want_world)
+		_applied_world = true
+		_frames = maxi(_frames, 5)
+		return
+	if not _applied_select and _frames >= 15:
+		# l'agent peut ne pas encore exister (mode live) : on réessaie
+		_applied_select = bool(_scene_node.call("select_agent", _want_select))
+	if not _want_cam.is_empty() and _frames >= 20 and _frames % 10 == 0 and _frames < _needed - 5:
+		_scene_node.call("set_camera_mode", _want_cam)
 
 
 func _env_int(name: String, fallback: int) -> int:

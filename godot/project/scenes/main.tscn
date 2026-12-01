@@ -1,6 +1,5 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/iso.gd" id="1_iso"]
+[ext_resource type="PackedScene" path="res://scenes/main_3d.tscn" id="1_3d"]
 
-[node name="Main" type="Node2D"]
-script = ExtResource("1_iso")
+[node name="Main" instance=ExtResource("1_3d")]

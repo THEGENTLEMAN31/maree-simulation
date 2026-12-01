@@ -358,15 +358,27 @@ class Simulation:
                 # les répète pas ne les éteint pas (sinon t20 « éteignait » la
                 # fumée de t10 et le monde mentait).
                 if ts.smoke:
-                    self.scene.smoke = True
-                    self._note_danger(tick)
+                    already_smoky = self.scene.smoke or any(
+                        p.get("kind") == "smoke" for p in self._injections
+                    )
+                    if not already_smoky:
+                        self.scene.smoke = True
+                        self._note_danger(tick)
+                        if ts.hazard_origin is not None:
+                            self.scene.hazard_origin = ts.hazard_origin
+                        smoke_data: dict[str, object] = {"visible": True}
+                        if ts.hazard_origin is not None:
+                            smoke_data["origin"] = [
+                                ts.hazard_origin[0],
+                                ts.hazard_origin[1],
+                            ]
+                            smoke_data["radius"] = 8.0
+                        self._emit("world.smoke", tick, tick, smoke_data)
+                elif ts.hazard_origin is not None:
+                    self.scene.hazard_origin = ts.hazard_origin
                 if ts.announcement is not None:
                     self.scene.announcement = ts.announcement
                     self._note_danger(tick)
-                if ts.hazard_origin is not None:
-                    self.scene.hazard_origin = ts.hazard_origin
-                if ts.smoke:
-                    self._emit("world.smoke", tick, tick, {"visible": True})
                 if ts.announcement:
                     self._emit("world.announcement", tick, tick, {"text": ts.announcement})
                 for label in ts.closed_exits:
@@ -396,16 +408,35 @@ class Simulation:
             if kind == "smoke":
                 self.scene.smoke = True
                 self._note_danger(tick)
-                origin = payload.get("origin")
-                if isinstance(origin, (list, tuple)) and len(origin) == 2:
-                    self.scene.hazard_origin = (float(origin[0]), float(origin[1]))
-                self._emit("world.smoke", tick, tick, {"visible": True})
+                raw_origin = payload.get("origin")
+                if raw_origin is None:
+                    raw_origin = payload.get("position")
+                raw_radius = payload.get("radius")
+                radius = (
+                    float(raw_radius)
+                    if isinstance(raw_radius, (int, float))
+                    and not isinstance(raw_radius, bool)
+                    else 8.0
+                )
+                smoke_data: dict[str, object] = {"visible": True, "radius": radius}
+                if (
+                    isinstance(raw_origin, (list, tuple))
+                    and len(raw_origin) == 2
+                    and isinstance(raw_origin[0], (int, float))
+                    and not isinstance(raw_origin[0], bool)
+                    and isinstance(raw_origin[1], (int, float))
+                    and not isinstance(raw_origin[1], bool)
+                ):
+                    pt = (float(raw_origin[0]), float(raw_origin[1]))
+                    self.scene.hazard_origin = pt
+                    smoke_data["origin"] = [pt[0], pt[1]]
+                self._emit("world.smoke", tick, tick, smoke_data)
             elif kind == "announcement":
                 text = str(payload.get("text", ""))
                 self.scene.announcement = text
                 self._note_danger(tick)
                 self._emit("world.announcement", tick, tick, {"text": text})
-            elif kind == "close_exit":
+            elif kind in ("close_exit", "exit_closed"):
                 label = str(payload.get("exit", ""))
                 if label and label not in self.scene.closed_exits:
                     self.scene.closed_exits.add(label)

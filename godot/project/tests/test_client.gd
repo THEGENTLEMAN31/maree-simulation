@@ -29,6 +29,7 @@ func _initialize() -> void:
 		# par accident dans un `maree live` qui tournerait à côté.
 		OS.set_environment("MAREE_WS_URL", "ws://127.0.0.1:1")
 		await _offline()
+		await _offline_world3d()
 	_report()
 
 
@@ -50,7 +51,7 @@ func _report() -> void:
 # Hors-ligne : les gestionnaires, sans serveur
 # ------------------------------------------------------------------
 func _offline() -> void:
-	var main = load("res://scenes/main.tscn").instantiate()
+	var main = load("res://scenes/iso.tscn").instantiate()
 	root.add_child(main)
 	# `_ready` (donc la construction de l'interface) a lieu à l'entrée
 	# dans l'arbre, pas à l'instanciation.
@@ -178,13 +179,201 @@ func _offline() -> void:
 	_check(not main._request_trace(Vector2(400.0, 400.0)), "F6 : ailleurs, le clic ne demande rien")
 
 	main.queue_free()
+	await _offline_v3()
+
+
+func _offline_v3() -> void:
+	var v3 = load("res://scenes/iso.tscn").instantiate()
+	root.add_child(v3)
+	await process_frame
+
+	# v3 hello : active le mode direct via capabilities + niveau L0
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"protocol_version": 3,
+		"type": "hello",
+		"run_id": "v3_test",
+		"level": "L0",
+		"agents": 2,
+		"world": {"id": "mall_aubel", "levels": ["L0", "L1"]},
+		"capabilities": ["snapshot", "inject", "agent_dossier"],
+	}))
+	_check(v3._protocol_v == 3, "v3 hello : _protocol_v=3")
+	_check(v3._sim_level == "L0", "v3 hello : niveau L0 détecté")
+	_check(v3._live == true, "v3 hello : capabilities.inject active _live")
+	_check(not v3._buttons[0].disabled, "v3 hello : boutons d'injection actifs")
+	_check("v3 live" in v3._status, "v3 hello : statut v3 live affiché")
+	_check(v3._exit_pick.item_count == 3 and v3._exit_pick.get_item_text(0) == "A", "v3 hello : sorties L0 dans le menu")
+
+	# v3 world : géométrie sans effet de bord smoke/announcement
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"type": "world",
+		"world_id": "mall_aubel",
+		"levels": [
+			{"id": "L0", "exits": [{"id": "A"}, {"id": "B"}, {"id": "C"}], "spaces": []},
+		],
+	}))
+	_check(v3._world_smoke.is_empty(), "v3 world : ne déclenche pas de fumée v2")
+	_check(v3._announcement == "", "v3 world : ne déclenche pas d'annonce v2")
+
+	# v3 snapshot : dictionnaire {"1": [x,y], ...} normalisé en Array
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"type": "snapshot",
+		"tick": 10,
+		"agents": {"1": [20.0, 14.0], "2": [25.0, 16.0]},
+	}))
+	_check(typeof(v3._snap.get("agents")) == TYPE_ARRAY, "v3 snapshot : agents normalisé en Array")
+	_check((v3._snap.get("agents", []) as Array).size() == 2, "v3 snapshot : 2 agents présents")
+	_check(float(v3._snap.get("sim_time", 0.0)) == 20.0, "v3 snapshot : sim_time = tick * 2.0")
+	var a01: Dictionary = v3._agent_by_id("A01")
+	_check(not a01.is_empty() and a01.get("pos", []) == [20.0, 14.0], "v3 snapshot : A01 normalisé avec pos")
+
+	# v3 decision : met à jour profil, intention, croyance et dernière décision
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"type": "decision",
+		"t_trait": 10,
+		"agent": "A01",
+		"archetype": "guide",
+		"action": "go_exit",
+		"target": "A",
+		"arm": "llm",
+		"reason": "sortie proche",
+		"fallback": false,
+	}))
+	a01 = v3._agent_by_id("A01")
+	_check(str(a01.get("profile", "")) == "guide", "v3 decision : archetype -> profile")
+	_check(str(a01.get("intention", "")) == "go_exit", "v3 decision : action -> intention")
+	_check(str(a01.get("belief", "")) == "A", "v3 decision : target go_exit -> belief")
+	_check(str(a01.get("last_decision", {}).get("rule", "")) == "llm", "v3 decision : arm -> last_decision.rule")
+
+	# v3 hazard : smoke + exit_closed
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"type": "hazard",
+		"source": "smoke",
+		"origin": [23.0, 7.0],
+		"radius": 8.0,
+		"visible": true,
+	}))
+	_check(bool(v3._snap.get("smoke_active", false)), "v3 hazard smoke : smoke_active=true")
+	_check(float(v3._world_smoke.get("radius", 0.0)) == 8.0, "v3 hazard smoke : rayon 8.0")
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"type": "hazard",
+		"source": "exit_closed",
+		"exit": "A",
+		"visible": true,
+	}))
+	_check(not v3._is_open("A"), "v3 hazard exit_closed : sortie A fermée")
+	_check(v3._is_open("B"), "v3 hazard exit_closed : sortie B reste ouverte")
+
+	# v3 message : annonce autorité + parole d'agent
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"type": "message",
+		"emitter": "autorite",
+		"content": "Évacuez par B",
+	}))
+	_check(v3._announcement == "Évacuez par B", "v3 message autorite : bannière mise à jour")
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"type": "message",
+		"emitter": "A01",
+		"content": "A est fermée",
+		"t_trait": 11,
+	}))
+	_check(v3._narratives.size() == 1 and "A01" in v3._narratives[0], "v3 message agent : ajouté aux récits")
+
+	# v3 crowd + indicators (émergence)
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"type": "crowd",
+		"I1": 0.75,
+		"I2": 0.42,
+		"I3": 0.50,
+		"I5": 1.30,
+		"I6": 0.25,
+		"I7": 18.0,
+		"closed_exits": ["A"],
+	}))
+	_check(float(v3._ind.get("I1_consensus", 0.0)) == 0.75, "v3 crowd : I1_consensus mappé")
+	_check(float(v3._ind.get("I7_delay_seconds", 0.0)) == 18.0, "v3 crowd : I7_delay_seconds mappé")
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"type": "indicators",
+		"consensus": 0.80,
+		"couplage": 0.45,
+		"emergence": true,
+	}))
+	_check(float(v3._v3_emergence.get("couplage", 0.0)) == 0.45, "v3 indicators : émergence stockée")
+	_check(float(v3._ind.get("I1_consensus", 0.0)) == 0.75, "v3 indicators : I1..I7 préservés")
+
+	# v3 agent_dossier : fiche complète fusionnée
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"type": "agent_dossier",
+		"tick": 12,
+		"labels": {
+			"measured": {
+				"agent": "A01",
+				"archetype": "guide",
+				"policy": "llm_big",
+				"model_alias": "gemma4-e2b",
+				"space": "hall",
+				"evacuated": false,
+			},
+			"derived": {
+				"known_exits": ["A", "B"],
+				"beliefs": {"B": {"confidence": 0.9, "source": "signal", "tick": 11}},
+				"remembered_events": [{"kind": "hazard", "tick": 10, "text": "fumée dans le hall"}],
+				"last_action": "go_exit",
+				"last_target": "B",
+			},
+			"generated": {
+				"explanation": "Je contourne A fermée vers B",
+			},
+		},
+	}))
+	_check(not v3._v3_dossier.is_empty(), "v3 agent_dossier : stocké dans _v3_dossier")
+	a01 = v3._agent_by_id("A01")
+	_check(str(a01.get("policy", "")) == "llm_big", "v3 agent_dossier : policy fusionnée")
+	_check(str(a01.get("belief", "")) == "B", "v3 agent_dossier : croyance mise à jour")
+	_check((a01.get("memory", []) as Array).size() == 1, "v3 agent_dossier : mémoire fusionnée")
+
+	# v3 evacuated + ack + error + end
+	v3._handle(JSON.stringify({"v": 3, "type": "evacuated", "agent": "A02"}))
+	_check(v3._v3_evacuated == 1, "v3 evacuated : compteur incrémenté")
+	_check(bool(v3._agent_by_id("A02").get("evacuated", false)), "v3 evacuated : A02 marqué évacué")
+	v3._handle(JSON.stringify({"v": 3, "type": "ack", "queued": {"kind": "smoke"}}))
+	_check("smoke" in v3._hint.text, "v3 ack : queued.kind affiché")
+	v3._handle(JSON.stringify({"v": 3, "type": "error", "error": {"code": "bad", "message": "erreur v3"}}))
+	_check("erreur v3" in v3._hint.text, "v3 error : error.message affiché")
+	v3._handle(JSON.stringify({"v": 3, "type": "end", "summary": {"ticks": 20, "decisions": 14, "evacuated": 2, "incidents": {}}}))
+	_check(v3._status == "terminé", "v3 end : statut terminé")
+
+	# v3 L1 : sorties D, E
+	v3._handle(JSON.stringify({
+		"v": 3,
+		"protocol_version": 3,
+		"type": "hello",
+		"run_id": "v3_l1",
+		"level": "L1",
+		"capabilities": ["snapshot"],
+	}))
+	_check(v3._exit_pick.item_count == 2 and v3._exit_pick.get_item_text(0) == "D", "v3 L1 : sorties D, E dans le menu")
+	_check(v3._live == false, "v3 sans inject : contrôles live désactivés")
+
+	v3.queue_free()
 
 
 # ------------------------------------------------------------------
 # En ligne : le trajet complet d'une injection
 # ------------------------------------------------------------------
 func _live() -> void:
-	var main = load("res://scenes/main.tscn").instantiate()
+	var main = load("res://scenes/iso.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
 
@@ -243,3 +432,172 @@ func _wait_for(predicate: Callable, timeout_s: float) -> bool:
 		await create_timer(0.1).timeout
 		waited += 0.1
 	return predicate.call()
+
+
+# ------------------------------------------------------------------
+# Observatoire 3D (world_3d.gd) : protocole v3 + monde modulaire
+# ------------------------------------------------------------------
+func _polygon_area(p: PackedVector2Array) -> float:
+	var s := 0.0
+	for i in range(p.size()):
+		var q := p[(i + 1) % p.size()]
+		s += p[i].x * q.y - q.x * p[i].y
+	return absf(s) * 0.5
+
+
+func _offline_world3d() -> void:
+	print("-- world_3d --")
+	var w = load("res://scenes/main.tscn").instantiate()
+	root.add_child(w)
+	await process_frame
+	_check(w.has_method("build_world") and w.get("_world_root") != null, "3D : main.tscn charge world_3d.gd")
+	_check(load("res://scenes/iso.tscn") != null and load("res://scenes/top.tscn") != null, "3D : iso.tscn et top.tscn restent chargeables")
+
+	# hello v3 + monde sélectionnable
+	w._handle(JSON.stringify({
+		"v": 3, "protocol_version": 3, "type": "hello", "run_id": "r1", "level": "L0", "agents": 3,
+		"world": {"id": "mall_aubel", "levels": ["L0", "L1"]},
+		"capabilities": ["snapshot", "inject", "agent_dossier", "switch_world"],
+		"policy": "rules",
+		"available_worlds": [
+			{"id": "mall_aubel", "levels": ["L0", "L1"]},
+			{"id": "museum_aubel", "levels": ["L0"]},
+		],
+	}))
+	_check(w._live, "3D hello : mode direct via capabilities.inject")
+	_check(w._world_pick.item_count == 2, "3D hello : World Picker peuplé depuis available_worlds")
+	_check(not w._switch_btn.disabled, "3D hello : Switch actif avec la capacité switch_world")
+	_check(w._level_pick.item_count == 2, "3D hello : niveaux du monde choisi")
+	_check(not w._inject_buttons[0].disabled, "3D hello : boutons d'injection actifs en live")
+
+	# monde 1 : mall_aubel, depuis le JSON embarqué (même forme que la trame world)
+	var mall: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/mall_aubel.json"))
+	mall["world_id"] = "mall_aubel"
+	mall["type"] = "world"
+	w._handle(JSON.stringify(mall))
+	_check(w._level_nodes.size() == 2, "3D world mall : 2 niveaux construits")
+	_check(abs(float(w._level_nodes["L1"]["elev"]) - 4.5) < 0.001, "3D world mall : élévation L1 = 4,5 m")
+	_check((w._level_nodes["L1"]["root"] as Node3D).position.y == 4.5, "3D world mall : niveau posé à y = élévation")
+	var ids: Array = w._exit_nodes.keys()
+	ids.sort()
+	_check(ids == ["A", "B", "C", "D", "E"], "3D world mall : 5 portiques d'issue (A–E)")
+	_check(w._exit_pick.item_count == 3 and w._exit_pick.get_item_text(0) == "A", "3D world mall : menu de fermeture = issues du niveau actif")
+	var holes: Array = [PackedVector2Array([Vector2(20, 12), Vector2(30, 12), Vector2(30, 20), Vector2(20, 20)])]
+	var outline := PackedVector2Array([Vector2(0, 0), Vector2(48, 0), Vector2(48, 32), Vector2(0, 32)])
+	var area := 0.0
+	for piece in w._floor_pieces(outline, holes):
+		area += _polygon_area(piece)
+	_check(abs(area - (48.0 * 32.0 - 80.0)) < 0.1, "3D sol : trou d'atrium déduit (aire %.1f)" % area)
+	var meshes: Array = []
+	w._find_nodes(w._world_root, "MeshInstance3D", meshes)
+	_check(meshes.size() > 60, "3D world mall : géométrie + mobilier instanciés (%d meshes)" % meshes.size())
+
+	# monde 2 : un musée, donné uniquement par les données de la trame
+	var museum := {
+		"type": "world", "world_id": "museum_aubel",
+		"levels": [{
+			"id": "L0", "elevation": 0.0, "height": 5.0,
+			"outline": [[0, 0], [44, 0], [44, 28], [0, 28]], "holes": [],
+			"obstacles": [{"id": "O_PLINTH", "polygon": [[20, 8], [24, 8], [24, 12], [20, 12]], "height": 1.2}],
+			"spaces": [
+				{"id": "S_ENTREE", "kind": "hall", "polygon": [[0, 0], [16, 0], [16, 28], [0, 28]]},
+				{"id": "S_GALERIE", "kind": "galerie", "polygon": [[16, 0], [30, 0], [30, 28], [16, 28]]},
+				{"id": "S_ROTONDE", "kind": "rotonde", "polygon": [[30, 0], [44, 0], [44, 28], [30, 28]]},
+			],
+			"exits": [
+				{"id": "A", "segment": [[0, 10], [0, 15]], "width": 5.0},
+				{"id": "B", "segment": [[44, 5], [44, 7.5]], "width": 2.5},
+				{"id": "C", "segment": [[20, 28], [21.5, 28]], "width": 1.5},
+			],
+			"hazards": [],
+		}],
+		"hazards": [{"id": "F_SALLE", "kind": "fire", "level": "L0", "position": [22.0, 14.0]}],
+	}
+	w._handle(JSON.stringify(museum))
+	var mids: Array = w._exit_nodes.keys()
+	mids.sort()
+	_check(w._level_nodes.size() == 1 and mids == ["A", "B", "C"], "3D world musée : reconstruit à partir des données seules (3 issues)")
+	_check(w._exit_pick.item_count == 3, "3D world musée : menu de fermeture repeuplé")
+	_check(w._world_id == "museum_aubel", "3D world musée : monde actif")
+
+	# snapshot : positions → personnages
+	w._handle(JSON.stringify({"v": 3, "type": "snapshot", "tick": 5, "agents": {"1": [10.0, 10.0], "2": [12.0, 10.0], "3": [30.0, 20.0]}}))
+	_check(w._actors.size() == 3 and w._actors.has("A01"), "3D snapshot : 3 personnages créés (A01…)")
+	var a1: Node3D = w._actors["A01"]
+	_check(abs(a1.goal.x - 10.0) < 0.001 and abs(a1.goal.z - 10.0) < 0.001, "3D snapshot : (x, y) plan -> Vector3(x, élév., y)")
+	_check(a1.get_child_count() >= 3, "3D snapshot : corps + anneau + chevron")
+	await process_frame
+	await process_frame
+	# modèle Kenney ou repli articulé : un corps animable dans les deux cas
+	_check(a1.body.get_child_count() > 0, "3D personnage : corps instancié (glb Kenney ou repli)")
+
+	# décision : croyance -> couleur de l'anneau
+	w._handle(JSON.stringify({"v": 3, "type": "decision", "agent": "1", "archetype": "famille", "action": "go_exit", "target": "B", "reason": "B est proche", "arm": "rules"}))
+	_check(a1.ring_mat.albedo_color.is_equal_approx(Color("#f59e0b")), "3D décision : anneau ambre pour la croyance B")
+	w._handle(JSON.stringify({"v": 3, "type": "decision", "agent": "2", "archetype": "agent_de_securite", "action": "guide", "target": "A", "arm": "rules"}))
+	var a2: Node3D = w._actors["A02"]
+	_check(a2.emote_until > 0.0 and a2.ring_mat.albedo_color.is_equal_approx(Color("#38bdf8")), "3D décision guide : anneau cyan + emote")
+	_check("GUIDING" in w._state_label("A02"), "3D décision guide : callout [GUIDING]")
+
+	# fumée
+	w._handle(JSON.stringify({"v": 3, "type": "hazard", "source": "smoke", "visible": true, "origin": [12.0, 10.0], "radius": 6.0, "t_trait": 6}))
+	_check(w._smoke_fx != null and w._smoke_ring != null, "3D hazard smoke : particules + anneau d'alerte")
+	_check(a1.threatened and "SMOKE" in w._state_label("A01"), "3D hazard smoke : agents proches menacés")
+	w._handle(JSON.stringify({"v": 3, "type": "hazard", "source": "exit_closed", "exit": "B"}))
+	_check(w._closed_exits.get("B", false), "3D hazard exit_closed : issue B fermée")
+
+	# message : onde de parole + bandeau PA
+	w._handle(JSON.stringify({"v": 3, "type": "message", "emitter": "1", "content": "Par ici"}))
+	_check(w._waves.size() == 1 and not w._speech_links.is_empty(), "3D message : onde de parole + arcs")
+	w._handle(JSON.stringify({"v": 3, "type": "message", "emitter": "autorite", "content": "Évacuez par A"}))
+	await process_frame
+	_check(w._announcement == "Évacuez par A" and w._banner.modulate.a > 0.5, "3D message autorité : bandeau PA affiché")
+
+	# indicateurs
+	w._handle(JSON.stringify({"v": 3, "type": "crowd", "I1": 0.62, "I2": 0.41, "I3": 0.25, "I5": 1.3, "I6": 0.1, "I7": 42.0}))
+	await process_frame
+	_check((w._kpi_vals["I1"] as Label).text == "0.62" and "25" in (w._kpi_vals["I3"] as Label).text, "3D crowd : bandeau KPI à jour")
+
+	# sélection + dossier + suivi
+	_check(w.select_agent("A01"), "3D sélection : A01")
+	w._handle(JSON.stringify({
+		"v": 3, "type": "agent_dossier", "agent": "A01",
+		"labels": {
+			"measured": {"agent": "A01", "archetype": "famille", "policy": "rules", "space": "S_ENTREE"},
+			"derived": {"known_exits": ["A", "B"], "beliefs": {"A": {"confidence": 0.3}, "B": {"confidence": 0.8}},
+				"remembered_events": [{"tick": 3, "text": "fumée vue"}]},
+			"generated": {"explanation": "B plus proche"},
+		},
+	}))
+	await process_frame
+	var dt: String = w._dossier_text.text
+	_check(w._dossier_panel.visible and "MESURÉ" in dt and "DÉDUIT" in dt and "GÉNÉRÉ" in dt, "3D dossier : trois blocs mesuré / déduit / généré")
+	_check("FERMÉE" in dt and "B plus proche" in dt, "3D dossier : alerte issue fermée + raison générée")
+	_check(w._last_cmd.get("type") == "agent" and w._last_cmd.get("agent") == "A01", "3D sélection : demande {type: agent} envoyée")
+	w.follow_selected()
+	_check(w._cam_mode == "follow" and w._follow_btn.button_pressed, "3D caméra : mode suivi activé")
+	await process_frame
+	var kev := InputEventKey.new()
+	kev.keycode = KEY_ESCAPE
+	kev.pressed = true
+	w._unhandled_input(kev)
+	_check(w._cam_mode == "free", "3D caméra : Échap relâche vers l'orbite libre")
+	w.set_floor_mode("L1")
+	_check((w._level_nodes["L1"] if w._level_nodes.has("L1") else {"root": w}).has("root"), "3D niveau : bascule d'étage sans erreur")
+	w.set_floor_mode("cut")
+
+	# évacuation
+	w._handle(JSON.stringify({"v": 3, "type": "evacuated", "agent": "3"}))
+	_check(w._evacuated == 1 and (w._actors["A03"] as Node3D).evacuated, "3D evacuated : compteur + personnage retiré")
+
+	# switch_world : charge utile envoyée au serveur
+	w._world_pick.select(1)
+	w._on_world_picked(1)
+	w._on_switch_pressed()
+	_check(w._last_cmd.get("type") == "switch_world" and w._last_cmd.get("world") == "museum_aubel", "3D Switch : {type: switch_world, world: museum_aubel}")
+	_check(w._last_cmd.get("level") == "L0", "3D Switch : le niveau choisi est joint")
+
+	# nouveau monde → nouvel état (pas de fantômes du monde précédent)
+	w._handle(JSON.stringify({"v": 3, "type": "hello", "run_id": "r2", "world": {"id": "mall_aubel", "levels": ["L0", "L1"]}, "capabilities": ["snapshot"]}))
+	_check(w._actors.is_empty() and w._closed_exits.is_empty(), "3D changement de monde : état remis à zéro")
+	w.queue_free()

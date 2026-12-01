@@ -1,0 +1,120 @@
+# ============================================================
+# museum_aubel — Musée d'Art et d'Histoire de Port-Aubel (WorldSpec v3)
+#
+# Bâtiment de plain-pied (L0, 44 x 28 m) comprenant 3 espaces majeurs :
+#   - S_ENTREE  : grand hall d'accueil et billetterie (sortie A, 5.0 m)
+#   - S_GALERIE : galerie centrale avec vitrines formant goulot (sortie B, 2.5 m)
+#   - S_ROTONDE : aile des sculptures et rotonde (sortie C, 1.5 m)
+#
+# Trois sorties asymétriques pour reproduire la dynamique de goulot
+# et le guidage d'évacuation d'urgence.
+# ============================================================
+id: museum_aubel
+version: 3
+schema: 3.0.0
+units: m
+coordinate_system: Z_UP
+
+levels:
+  - id: L0
+    name: Rez-de-chaussée — Galeries
+    elevation: 0.0
+    height: 4.5
+    outline: [[0, 0], [44, 0], [44, 28], [0, 28]]
+    holes: []
+
+    spaces:
+      - id: S_ENTREE
+        kind: hall
+        polygon: [[0, 0], [18, 0], [18, 28], [0, 28]]
+        occupancy: 120
+
+      - id: S_GALERIE
+        kind: galerie
+        polygon: [[18, 0], [30, 0], [30, 28], [18, 28]]
+        occupancy: 80
+
+      - id: S_ROTONDE
+        kind: rotonde
+        polygon: [[30, 0], [44, 0], [44, 28], [30, 28]]
+        occupancy: 100
+
+    portals:
+      - id: P_ENTREE_GALERIE
+        between: [S_ENTREE, S_GALERIE]
+        segment: [[18, 12], [18, 16]]
+        width: 4.0
+        state: open
+        capacity_p_s: 1.3
+
+      - id: P_GALERIE_ROTONDE
+        between: [S_GALERIE, S_ROTONDE]
+        segment: [[30, 12], [30, 16]]
+        width: 4.0
+        state: open
+        capacity_p_s: 1.3
+
+    exits:
+      - id: A
+        segment: [[6.5, 0], [11.5, 0]]
+        width: 5.0
+        to: outside
+
+      - id: B
+        segment: [[22.75, 28], [25.25, 28]]
+        width: 2.5
+        to: outside
+
+      - id: C
+        segment: [[44, 13.25], [44, 14.75]]
+        width: 1.5
+        to: outside
+
+    obstacles:
+      # S_ENTREE : banque d'accueil et vestiaires
+      - id: O_ACCUEIL
+        polygon: [[4, 8], [8, 8], [8, 12], [4, 12]]
+        height: 1.2
+        kind: desk
+
+      - id: O_VESTIAIRE
+        polygon: [[4, 18], [10, 18], [10, 24], [4, 24]]
+        height: 2.8
+        kind: partition
+
+      # S_GALERIE : vitrines d'exposition
+      - id: O_VITRINE_SUD
+        polygon: [[21, 4], [27, 4], [27, 8], [21, 8]]
+        height: 2.0
+        kind: vitrine
+
+      - id: O_VITRINE_NORD
+        polygon: [[21, 20], [27, 20], [27, 24], [21, 24]]
+        height: 2.0
+        kind: vitrine
+
+      # S_ROTONDE : socles de sculptures et banquette
+      - id: O_SOCLE_NORD
+        polygon: [[34, 18], [39, 18], [39, 23], [34, 23]]
+        height: 1.5
+        kind: socle
+
+      - id: O_SOCLE_SUD
+        polygon: [[34, 5], [39, 5], [39, 10], [34, 10]]
+        height: 1.5
+        kind: socle
+
+      - id: O_BANC
+        polygon: [[41, 4], [43, 4], [43, 8], [41, 8]]
+        height: 0.5
+        kind: banc
+
+vertical: []
+
+hazards:
+  - id: F_SALLE
+    kind: fire
+    level: L0
+    position: [24, 10]
+    hrr_kw: [[0, 0], [60, 250], [300, 900]]
+    soot_yield: 0.07

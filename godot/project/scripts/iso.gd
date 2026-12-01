@@ -90,6 +90,17 @@ var _toggle: Button
 var _ind_boxes: Array = []
 var _trace: Dictionary = {}
 
+# --- v3 : état du protocole v3 -------------------------------------
+var _protocol_v: int = 2
+var _sim_level: String = "L0"
+var _v3_agents: Dictionary = {}
+var _v3_dossier: Dictionary = {}
+var _v3_closed_exits: Dictionary = {}
+var _v3_emergence: Dictionary = {}
+var _v3_evacuated: int = 0
+var _v3_total_agents: int = 0
+var _v3_level_exits: Dictionary = {}
+
 #: sprites pré-rendus (M-04 -> PNG isométriques), chargés une fois.
 var _sprites: Dictionary = {}
 #: décor placé dans le hall (sprites réels, positions déterministes).
@@ -118,7 +129,7 @@ func _ready() -> void:
 	if not _demo:
 		var url := OS.get_environment("MAREE_WS_URL")
 		if url.is_empty():
-			url = "ws://127.0.0.1:8765"
+			url = "ws://127.0.0.1:8766"
 		var err := _ws.connect_to_url(url)
 		if err != OK:
 			_status = "connexion impossible : %s" % url
@@ -152,7 +163,7 @@ func _process(_delta: float) -> void:
 			_handle(_ws.get_packet().get_string_from_utf8())
 		match _ws.get_ready_state():
 			WebSocketPeer.STATE_OPEN:
-				if _status != "connecté" and _status != "terminé":
+				if _status == "connexion…" or _status == "déconnecté":
 					_status = "connecté"
 			WebSocketPeer.STATE_CLOSED:
 				if _status != "terminé":
@@ -172,39 +183,108 @@ func _handle(text: String) -> void:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return
 	var message: Dictionary = parsed
+	var is_v3_msg := int(message.get("v", 0)) == 3 or int(message.get("protocol_version", 0)) == 3
+	if is_v3_msg:
+		_protocol_v = 3
 	match str(message.get("type", "")):
 		"hello":
-			_plan = message.get("plan", {})
-			_live = bool(message.get("live", false))
-			_apply_live_state()
+			if is_v3_msg:
+				_handle_v3_hello(message)
+			else:
+				_protocol_v = 2
+				_plan = message.get("plan", {})
+				_live = bool(message.get("live", false))
+				_apply_live_state()
 		"snapshot":
-			_snap = message
+			if typeof(message.get("agents")) == TYPE_DICTIONARY or _protocol_v == 3:
+				_handle_v3_snapshot(message)
+			else:
+				_snap = message
+		"decision":
+			_handle_v3_decision(message)
+		"evacuated":
+			_handle_v3_evacuated(message)
+		"hazard":
+			_handle_v3_hazard(message)
+		"message":
+			_handle_v3_message(message)
+		"crowd":
+			_handle_v3_crowd(message)
 		"indicators":
-			_ind = message
+			if message.has("couplage") or message.has("emergence"):
+				_v3_emergence = message
+			else:
+				_ind = message
+		"agent_dossier":
+			_handle_v3_dossier(message)
 		"trace":
 			_trace = message
 		"world":
 			_handle_world(message)
 		"injection":
-			_note("injecté : %s" % str(message.get("kind", "?")))
+			_note("injecté : %s" % _str_or(message, "kind", "?"))
 		"ack":
-			_note("✔ %s en file" % str(message.get("kind", "?")))
+			var kind := _str_or(message, "kind", "")
+			if kind.is_empty() and typeof(message.get("queued")) == TYPE_DICTIONARY:
+				kind = _str_or(message["queued"] as Dictionary, "kind", "?")
+			if kind.is_empty():
+				kind = "?"
+			_note("✔ %s en file" % kind)
 		"error":
-			_note("✖ %s" % str(message.get("reason", "erreur")))
+			var err_msg := _str_or(message, "reason", "")
+			if err_msg.is_empty() and typeof(message.get("error")) == TYPE_DICTIONARY:
+				err_msg = _str_or(message["error"] as Dictionary, "message", "erreur")
+			if err_msg.is_empty():
+				err_msg = "erreur"
+			_note("✖ %s" % err_msg)
 		"incident":
-			_note("incident %s : %s" % [
-				str(message.get("agent_id", "?")),
-				str(message.get("cause", "?")),
-			])
+			var agent_lbl := _str_or(message, "agent_id", _str_or(message, "agent", ""))
+			if not agent_lbl.is_empty():
+				_note("incident %s : %s" % [agent_lbl, _str_or(message, "cause", "?")])
+			elif message.has("total"):
+				_note("incidents : %s" % str(message.get("total", 0)))
 		"narrative":
 			_narratives.append("t%s — %s" % [message.get("tick"), message.get("text")])
 			if _narratives.size() > 3:
 				_narratives.pop_front()
 		"end":
 			_status = "terminé"
+			if typeof(message.get("summary")) == TYPE_DICTIONARY:
+				var s: Dictionary = message["summary"]
+				var inc_count := 0
+				var inc_val: Variant = s.get("incidents", {})
+				if typeof(inc_val) == TYPE_DICTIONARY:
+					for k in (inc_val as Dictionary):
+						inc_count += int((inc_val as Dictionary)[k])
+				elif typeof(inc_val) == TYPE_INT or typeof(inc_val) == TYPE_FLOAT:
+					inc_count = int(inc_val)
+				_note("fin : %d ticks, %d déc., %d évac., %d inc." % [
+					int(s.get("ticks", 0)),
+					int(s.get("decisions", 0)),
+					int(s.get("evacuated", _v3_evacuated)),
+					inc_count,
+				])
 
 
 func _handle_world(message: Dictionary) -> void:
+	if message.has("levels") or (_protocol_v == 3 and not message.has("kind")):
+		for lv in message.get("levels", []):
+			if typeof(lv) != TYPE_DICTIONARY:
+				continue
+			var lv_dict: Dictionary = lv
+			var lid := _str_or(lv_dict, "id", "")
+			var exit_ids: Array = []
+			for ex in lv_dict.get("exits", []):
+				if typeof(ex) == TYPE_DICTIONARY:
+					var eid := _str_or(ex as Dictionary, "id", "")
+					if not eid.is_empty():
+						exit_ids.append(eid)
+				elif ex != null:
+					exit_ids.append(str(ex))
+			if not lid.is_empty() and not exit_ids.is_empty():
+				_v3_level_exits[lid] = exit_ids
+		_update_exit_options(_exits_for_level(_sim_level))
+		return
 	match str(message.get("kind", "")):
 		"smoke":
 			_world_smoke = {
@@ -219,6 +299,333 @@ func _handle_world(message: Dictionary) -> void:
 			_note("annonce diffusée")
 		"exit_closed":
 			_note("sortie %s fermée" % message.get("exit", "?"))
+
+
+func _handle_v3_hello(message: Dictionary) -> void:
+	_protocol_v = 3
+	var caps: Array = message.get("capabilities", [])
+	_live = ("inject" in caps) if message.has("capabilities") else bool(message.get("live", false))
+	_apply_live_state()
+	_v3_total_agents = int(message.get("agents", _v3_total_agents))
+	var hello_lvl := _str_or(message, "level", "")
+	if not (hello_lvl in ["L0", "L1"]):
+		var w_info: Variant = message.get("world", {})
+		if typeof(w_info) == TYPE_DICTIONARY:
+			var w_levels: Array = (w_info as Dictionary).get("levels", [])
+			if w_levels.size() == 1 and str(w_levels[0]) in ["L0", "L1"]:
+				hello_lvl = str(w_levels[0])
+	if hello_lvl in ["L0", "L1"]:
+		_sim_level = hello_lvl
+		if OS.get_environment("MAREE_LEVEL").is_empty():
+			_level_mode = _sim_level
+	_update_exit_options(_exits_for_level(_sim_level))
+	var world_info: Variant = message.get("world", {})
+	var world_id := _str_or(message, "run_id", "?")
+	if typeof(world_info) == TYPE_DICTIONARY:
+		world_id = _str_or(world_info as Dictionary, "id", world_id)
+	_status = ("v3 live — %s (%s)" if _live else "v3 — %s (%s)") % [world_id, _sim_level]
+
+
+func _handle_v3_snapshot(message: Dictionary) -> void:
+	var tick := int(message.get("tick", message.get("t_trait", 0)))
+	var agents_raw: Variant = message.get("agents", {})
+	var normalized: Array = []
+	if typeof(agents_raw) == TYPE_DICTIONARY:
+		var agents_dict: Dictionary = agents_raw
+		var uids := agents_dict.keys()
+		uids.sort_custom(func(a, b):
+			var sa := str(a)
+			var sb := str(b)
+			if sa.is_valid_int() and sb.is_valid_int():
+				return int(sa) < int(sb)
+			return sa < sb
+		)
+		for uid_str in uids:
+			var aid := _normalize_v3_agent_id(str(uid_str))
+			var pos: Variant = agents_dict[uid_str]
+			var cached: Dictionary = _v3_agents.get(aid, {})
+			var merged := {
+				"id": aid,
+				"pos": pos,
+				"level": _sim_level,
+				"profile": _str_or(cached, "profile", "visiteur"),
+				"label": _str_or(cached, "label", _str_or(cached, "profile", "Agent")),
+				"intention": _str_or(cached, "intention", ""),
+				"intention_target": _str_or(cached, "intention_target", ""),
+				"belief": _str_or(cached, "belief", ""),
+				"confidence": float(cached.get("confidence", 0.0)),
+				"evacuated": bool(cached.get("evacuated", false)),
+				"last_decision": cached.get("last_decision", null),
+				"perceived": cached.get("perceived", []),
+				"memory": cached.get("memory", []),
+			}
+			for extra_key in ["policy", "model_alias", "space", "known_exits", "beliefs", "remembered_events", "last_action", "last_target", "explanation"]:
+				if cached.has(extra_key):
+					merged[extra_key] = cached[extra_key]
+			_v3_agents[aid] = merged
+			normalized.append(merged)
+	elif typeof(agents_raw) == TYPE_ARRAY:
+		normalized = agents_raw
+	_snap = {
+		"tick": tick,
+		"sim_time": float(tick) * 2.0,
+		"agents": normalized,
+		"exits_open": _v3_open_exits(),
+		"smoke_active": not _world_smoke.is_empty(),
+		"smoke": _world_smoke,
+	}
+
+
+func _handle_v3_decision(message: Dictionary) -> void:
+	var aid := _normalize_v3_agent_id(_str_or(message, "agent", ""))
+	if aid.is_empty():
+		return
+	var entry: Dictionary = _v3_agents.get(aid, {"id": aid, "level": _sim_level})
+	var archetype := _str_or(message, "archetype", _str_or(entry, "profile", "visiteur"))
+	var action := _str_or(message, "action", "")
+	var target_str := _str_or(message, "target", "")
+	entry["profile"] = archetype
+	entry["label"] = archetype
+	entry["intention"] = action
+	entry["intention_target"] = target_str
+	if action in ["go_exit", "guide"] and not target_str.is_empty():
+		entry["belief"] = target_str
+		if float(entry.get("confidence", 0.0)) <= 0.0:
+			entry["confidence"] = 0.7
+	var arm := _str_or(message, "arm", "rules")
+	var is_fb := bool(message.get("fallback", false))
+	entry["last_decision"] = {
+		"tick": int(message.get("t_trait", message.get("tick", 0))),
+		"kind": arm,
+		"trigger": "repli" if is_fb else arm,
+		"rule": arm,
+		"reason": _str_or(message, "reason", ""),
+		"action": action,
+		"target": target_str,
+		"fallback": is_fb,
+		"fallback_cause": message.get("fallback_cause", null),
+	}
+	_v3_agents[aid] = entry
+	_refresh_snap_agent(aid, entry)
+
+
+func _handle_v3_evacuated(message: Dictionary) -> void:
+	var aid := _normalize_v3_agent_id(_str_or(message, "agent", ""))
+	if aid.is_empty():
+		return
+	var entry: Dictionary = _v3_agents.get(aid, {"id": aid, "level": _sim_level})
+	if not bool(entry.get("evacuated", false)):
+		entry["evacuated"] = true
+		_v3_evacuated += 1
+	_v3_agents[aid] = entry
+	_refresh_snap_agent(aid, entry)
+
+
+func _handle_v3_hazard(message: Dictionary) -> void:
+	var src := _str_or(message, "source", "")
+	match src:
+		"smoke":
+			if bool(message.get("visible", true)):
+				var default_origin := [23.0, 7.0] if _sim_level == "L0" else [9.0, 8.0]
+				var origin: Variant = message.get("origin", default_origin)
+				if typeof(origin) != TYPE_ARRAY or (origin as Array).size() < 2:
+					origin = default_origin
+				_world_smoke = {
+					"position": origin,
+					"radius": float(message.get("radius", 8.0)),
+					"tick": int(message.get("t_trait", message.get("tick", 0))),
+				}
+				if not _snap.is_empty():
+					_snap["smoke_active"] = true
+					_snap["smoke"] = _world_smoke
+				_note("Fumée détectée")
+		"exit_closed":
+			var exit_id := _str_or(message, "exit", "")
+			if not exit_id.is_empty():
+				_v3_closed_exits[exit_id] = true
+				if not _snap.is_empty():
+					_snap["exits_open"] = _v3_open_exits()
+				_note("Sortie %s fermée" % exit_id)
+
+
+func _handle_v3_message(message: Dictionary) -> void:
+	var emitter := _str_or(message, "emitter", "")
+	var content := _str_or(message, "content", "")
+	if emitter == "autorite":
+		_announcement = content
+		_announcement_at = Time.get_ticks_msec()
+		_note("Annonce : %s" % content)
+	else:
+		var tick_v: Variant = message.get("t_trait", message.get("tick", "?"))
+		_narratives.append("t%s %s : %s" % [str(tick_v), emitter, content])
+		while _narratives.size() > 3:
+			_narratives.pop_front()
+
+
+func _handle_v3_crowd(message: Dictionary) -> void:
+	var mapping := {
+		"I1": "I1_consensus",
+		"I2": "I2_entropy",
+		"I3": "I3_evacuated",
+		"I4": "I4_seconds",
+		"I5": "I5_max_density",
+		"I6": "I6_belief_gap",
+		"I7": "I7_delay_seconds",
+	}
+	for src_key in mapping:
+		var val: Variant = message.get(src_key, null)
+		if val != null:
+			_ind[mapping[src_key]] = float(val)
+	for ex in message.get("closed_exits", []):
+		var eid := str(ex)
+		if not eid.is_empty():
+			_v3_closed_exits[eid] = true
+	if not _snap.is_empty():
+		_snap["exits_open"] = _v3_open_exits()
+
+
+func _handle_v3_dossier(message: Dictionary) -> void:
+	_v3_dossier = message
+	var labels: Dictionary = message.get("labels", {})
+	var measured: Dictionary = labels.get("measured", {})
+	var derived: Dictionary = labels.get("derived", {})
+	var generated: Dictionary = labels.get("generated", {})
+	var raw_id := _str_or(measured, "agent", _str_or(message, "agent", ""))
+	var aid := _normalize_v3_agent_id(raw_id)
+	if aid.is_empty():
+		return
+	var entry: Dictionary = _v3_agents.get(aid, {"id": aid, "level": _sim_level})
+	if measured.has("archetype") and measured["archetype"] != null:
+		entry["profile"] = str(measured["archetype"])
+		entry["label"] = str(measured["archetype"])
+	if measured.has("policy") and measured["policy"] != null:
+		entry["policy"] = str(measured["policy"])
+	if measured.has("model_alias") and measured["model_alias"] != null:
+		entry["model_alias"] = str(measured["model_alias"])
+	if measured.has("space") and measured["space"] != null:
+		entry["space"] = str(measured["space"])
+	if measured.has("position") and typeof(measured["position"]) == TYPE_ARRAY:
+		entry["pos"] = measured["position"]
+	if measured.has("evacuated"):
+		entry["evacuated"] = bool(measured["evacuated"])
+	if derived.has("known_exits") and typeof(derived["known_exits"]) == TYPE_ARRAY:
+		entry["known_exits"] = derived["known_exits"]
+	if derived.has("beliefs") and typeof(derived["beliefs"]) == TYPE_DICTIONARY:
+		var beliefs: Dictionary = derived["beliefs"]
+		entry["beliefs"] = beliefs
+		var best_b := ""
+		var best_c := -1.0
+		for b_key in beliefs:
+			var b_val: Variant = beliefs[b_key]
+			if typeof(b_val) == TYPE_DICTIONARY:
+				var c := float((b_val as Dictionary).get("confidence", 0.0))
+				if c > best_c:
+					best_c = c
+					best_b = str(b_key)
+		if not best_b.is_empty():
+			entry["belief"] = best_b
+			entry["confidence"] = best_c
+	if derived.has("remembered_events") and typeof(derived["remembered_events"]) == TYPE_ARRAY:
+		var mem: Array = []
+		for ev in derived["remembered_events"]:
+			if typeof(ev) == TYPE_DICTIONARY:
+				var ev_d: Dictionary = ev
+				mem.append({
+					"tick": int(ev_d.get("tick", 0)),
+					"kind": _str_or(ev_d, "kind", ""),
+					"content": _str_or(ev_d, "text", _str_or(ev_d, "content", "")),
+				})
+		entry["memory"] = mem
+		entry["remembered_events"] = derived["remembered_events"]
+	if derived.has("last_action") and derived["last_action"] != null:
+		entry["intention"] = str(derived["last_action"])
+		entry["last_action"] = str(derived["last_action"])
+	if derived.has("last_target") and derived["last_target"] != null:
+		entry["intention_target"] = str(derived["last_target"])
+		entry["last_target"] = str(derived["last_target"])
+	var expl: Variant = generated.get("explanation", null)
+	if expl != null:
+		entry["explanation"] = str(expl)
+	if not (entry.get("last_decision") is Dictionary) or (entry["last_decision"] as Dictionary).is_empty():
+		if derived.get("last_action") != null or expl != null:
+			entry["last_decision"] = {
+				"tick": int(message.get("tick", 0)),
+				"kind": _str_or(measured, "policy", "?"),
+				"trigger": "repli" if bool(derived.get("fallback", false)) else "dossier",
+				"reason": "" if expl == null else str(expl),
+				"rule": _str_or(measured, "policy", "?"),
+			}
+	elif expl != null and _str_or(entry["last_decision"] as Dictionary, "reason", "").is_empty():
+		(entry["last_decision"] as Dictionary)["reason"] = str(expl)
+	_v3_agents[aid] = entry
+	_refresh_snap_agent(aid, entry)
+
+
+func _normalize_v3_agent_id(raw: String) -> String:
+	if raw.is_valid_int():
+		return "A%02d" % int(raw)
+	return raw
+
+
+func _str_or(d: Dictionary, key: String, fallback: String = "") -> String:
+	var v: Variant = d.get(key, null)
+	return fallback if v == null else str(v)
+
+
+func _exits_for_level(level_id: String) -> Array:
+	if _v3_level_exits.has(level_id) and not (_v3_level_exits[level_id] as Array).is_empty():
+		return _v3_level_exits[level_id]
+	var lv := _level_by_id(level_id)
+	var out: Array = []
+	for e in lv.get("exits", []):
+		if typeof(e) == TYPE_DICTIONARY:
+			var eid := _str_or(e as Dictionary, "id", "")
+			if not eid.is_empty():
+				out.append(eid)
+	if not out.is_empty():
+		return out
+	return ["D", "E"] if level_id == "L1" else ["A", "B", "C"]
+
+
+func _v3_open_exits() -> Array:
+	var out: Array = []
+	for eid in _exits_for_level(_sim_level):
+		if not bool(_v3_closed_exits.get(str(eid), false)):
+			out.append(str(eid))
+	return out
+
+
+func _update_exit_options(exits: Array) -> void:
+	if _exit_pick == null or exits.is_empty():
+		return
+	var same := _exit_pick.item_count == exits.size()
+	if same:
+		for i in range(exits.size()):
+			if _exit_pick.get_item_text(i) != str(exits[i]):
+				same = false
+				break
+	if same:
+		return
+	_exit_pick.clear()
+	for exit_id in exits:
+		_exit_pick.add_item(str(exit_id))
+	if _exit_pick.item_count > 0:
+		_exit_pick.select(0)
+
+
+func _refresh_snap_agent(aid: String, entry: Dictionary) -> void:
+	if _snap.is_empty() or typeof(_snap.get("agents")) != TYPE_ARRAY:
+		return
+	var agents: Array = _snap["agents"]
+	for i in range(agents.size()):
+		var a: Variant = agents[i]
+		if typeof(a) == TYPE_DICTIONARY and str((a as Dictionary).get("id", "")) == aid:
+			var ad: Dictionary = a
+			for k in entry:
+				if k == "pos" and ad.has("pos") and not entry.has("pos"):
+					continue
+				ad[k] = entry[k]
+			break
 
 
 # ------------------------------------------------------------------
@@ -748,12 +1155,16 @@ func _draw_hud(view: Vector2) -> void:
 	for agent in agents:
 		if not bool(agent.get("evacuated", false)):
 			remaining += 1
-	var evacuated := agents.size() - remaining
+	var total := agents.size()
+	var evacuated := total - remaining
+	if _protocol_v == 3:
+		evacuated = _v3_evacuated
+		total = maxi(remaining + evacuated, maxi(_v3_agents.size(), _v3_total_agents))
 	_text(Vector2(MARGIN, 26), "MARÉE — Port-Aubel · vue isométrique", 18, INK)
 	_text(
 		Vector2(MARGIN, 48),
 		"t%s   %s   évacués %d/%d   niveau %s" % [
-			tick, sim_time, evacuated, agents.size(), _level_mode,
+			tick, sim_time, evacuated, total, _level_mode,
 		],
 		13,
 		DIM,
@@ -820,7 +1231,20 @@ func _draw_inspector(view: Vector2) -> void:
 	_text(Vector2(x + 16, y), "niveau %s · profil %s" % [
 		str(agent.get("level", "L0")), str(agent.get("profile", "?")),
 	], 12, DIM)
-	y += 20.0
+	y += 18.0
+	var policy := _str_or(agent, "policy", "")
+	var model_alias := _str_or(agent, "model_alias", "")
+	var space_id := _str_or(agent, "space", "")
+	if not policy.is_empty() or not space_id.is_empty():
+		var meta_parts := PackedStringArray()
+		if not policy.is_empty():
+			meta_parts.append(policy)
+		if not model_alias.is_empty():
+			meta_parts.append(model_alias)
+		if not space_id.is_empty():
+			meta_parts.append(space_id)
+		_text(Vector2(x + 16, y), " · ".join(meta_parts), 11, DIM)
+		y += 16.0
 	var target: Variant = agent.get("intention_target")
 	var arrow := ""
 	if target != null and str(target) != "":
@@ -835,6 +1259,10 @@ func _draw_inspector(view: Vector2) -> void:
 	if belief != "" and not _is_open(belief):
 		_text(Vector2(x + 16, y), "⚠ croit une sortie fermée", 12, WARN)
 		y += 18.0
+	var known_exits: Variant = agent.get("known_exits", [])
+	if typeof(known_exits) == TYPE_ARRAY and not (known_exits as Array).is_empty():
+		_text(Vector2(x + 16, y), "sorties connues : %s" % _join(known_exits), 11, DIM)
+		y += 16.0
 	var perceived: Array = agent.get("perceived", [])
 	_text(Vector2(x + 16, y), "perçu : %s" % ("—" if perceived.is_empty() else _join(perceived)), 11, DIM)
 	y += 18.0
@@ -849,6 +1277,20 @@ func _draw_inspector(view: Vector2) -> void:
 		y = _para(Vector2(x + 16, y), "raison : %s" % str(d.get("reason", "—")), width, 12, INK)
 	else:
 		y = _para(Vector2(x + 16, y), "aucune décision encore prise", width, 12, DIM)
+	var mem: Variant = agent.get("memory", [])
+	if typeof(mem) == TYPE_ARRAY and not (mem as Array).is_empty():
+		y += 6.0
+		y = _section(x, y, "mémoire")
+		var shown := 0
+		for item in (mem as Array):
+			if typeof(item) != TYPE_DICTIONARY:
+				continue
+			var m: Dictionary = item
+			var line := "%s · %s" % [_when(int(m.get("tick", 0))), _str_or(m, "content", "")]
+			y = _para(Vector2(x + 16, y), line, width, 11, DIM)
+			shown += 1
+			if shown >= 4:
+				break
 
 
 func _draw_announcement(view: Vector2) -> void:
@@ -983,15 +1425,23 @@ func _inject_announcement() -> void:
 
 
 func _inject_exit_closed() -> void:
+	if _exit_pick.selected < 0:
+		return
 	var exit_id := _exit_pick.get_item_text(_exit_pick.selected)
-	_send({"type": "inject", "kind": "exit_closed", "exit": exit_id})
+	if _protocol_v == 3:
+		_send({"type": "inject", "kind": "close_exit", "exit": exit_id})
+	else:
+		_send({"type": "inject", "kind": "exit_closed", "exit": exit_id})
 
 
 func _inject_smoke() -> void:
 	if _last_click_m.x < 0.0:
 		_note("✖ cliquez d'abord sur le plan")
 		return
-	_send({"type": "inject", "kind": "smoke", "position": [_last_click_m.x, _last_click_m.y], "radius": 8.0})
+	if _protocol_v == 3:
+		_send({"type": "inject", "kind": "smoke", "origin": [_last_click_m.x, _last_click_m.y], "radius": 8.0})
+	else:
+		_send({"type": "inject", "kind": "smoke", "position": [_last_click_m.x, _last_click_m.y], "radius": 8.0})
 
 
 func _note(text: String) -> void:
@@ -1035,6 +1485,8 @@ func _viewport() -> Vector2:
 
 
 func _is_open(exit_id: String) -> bool:
+	if _protocol_v == 3:
+		return not bool(_v3_closed_exits.get(exit_id, false))
 	var open: Array = _snap.get("exits_open", [])
 	if open.is_empty():
 		return true
@@ -1105,3 +1557,5 @@ func _select_at(click: Vector2) -> void:
 			best_distance = d
 			best = str(agent["id"])
 	_selected = best
+	if _protocol_v == 3 and not _selected.is_empty() and _ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
+		_send({"type": "agent", "agent": _selected})
