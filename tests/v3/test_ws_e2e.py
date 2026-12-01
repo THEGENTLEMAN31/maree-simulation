@@ -1242,6 +1242,80 @@ def test_live_ws_restart_increments_seed_for_varied_runs() -> None:
     assert first_snaps[0]["agents"] != second_snaps[0]["agents"]
 
 
+def test_live_ws_keep_alive_survives_end_and_client_disconnect() -> None:
+    """Avec keep_alive=True, le serveur ne quitte jamais après end ni déconnexion."""
+
+    async def scenario() -> tuple[bool, list[int]]:
+        from maree.v3.api.server import build_simulation
+
+        sim, steps = build_simulation(
+            world_spec="hall_3",
+            level="L0",
+            n_agents=6,
+            ticks=3,
+            tick_seconds=0.6,
+            policy="rules",
+            seed=17,
+        )
+        server = asyncio.create_task(
+            serve_simulation(
+                sim,
+                steps,
+                port=8907,
+                tick_ms=10.0,
+                wait_client=True,
+                hold_s=0.05,
+                keep_alive=True,
+            )
+        )
+        await asyncio.sleep(0.25)
+
+        from websockets.asyncio.client import connect
+
+        # Client 1: laisse le run aller jusqu'à `end` puis se déconnecte.
+        async with connect("ws://127.0.0.1:8907") as ws1:
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws1.recv(), timeout=10))
+                if fr.get("type") == "end":
+                    break
+
+        # Au-delà de hold_s, le serveur doit toujours tourner.
+        await asyncio.sleep(0.25)
+        still_alive = not server.done()
+
+        # Client 2: se connecte après `end` et déclenche un `restart`.
+        post_ticks: list[int] = []
+        async with connect("ws://127.0.0.1:8907") as ws2:
+            hello = json.loads(await asyncio.wait_for(ws2.recv(), timeout=10))
+            assert hello["type"] == "hello"
+            await ws2.send(json.dumps({"type": "restart"}))
+            restarted = False
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws2.recv(), timeout=10))
+                if (
+                    fr.get("type") == "ack"
+                    and isinstance(fr.get("queued"), dict)
+                    and fr["queued"].get("kind") == "restart"
+                ):
+                    restarted = True
+                    continue
+                if restarted and fr.get("type") == "snapshot":
+                    post_ticks.append(int(fr["tick"]))
+                if restarted and fr.get("type") == "end":
+                    break
+
+        import contextlib
+
+        server.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await server
+        return still_alive, post_ticks
+
+    still_alive, post_ticks = asyncio.run(scenario())
+    assert still_alive is True
+    assert post_ticks == [0, 1, 2, 3]
+
+
 def test_build_simulation_wires_real_http_llm_without_fallback() -> None:
     """build_simulation(policy='llm') câble MAREE_LLM_URL et produit fallback=False."""
     import threading

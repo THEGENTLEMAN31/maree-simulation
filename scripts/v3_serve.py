@@ -82,6 +82,11 @@ def main() -> int:
     ap.add_argument("--hold-s", type=float, default=1.5, help="maintien du socket après end")
     ap.add_argument("--start-now", action="store_true", help="ne pas attendre un client")
     ap.add_argument(
+        "--once",
+        action="store_true",
+        help="quitter après la fin du run (sinon le serveur reste actif indéfiniment)",
+    )
+    ap.add_argument(
         "--saved-dir",
         type=Path,
         default=DEFAULT_SAVED_DIR,
@@ -108,6 +113,7 @@ def main() -> int:
             tick_ms=args.tick_ms,
             wait_client=not args.start_now,
             hold_s=args.hold_s,
+            keep_alive=not args.once,
             saved_dir=args.saved_dir,
         )
     )

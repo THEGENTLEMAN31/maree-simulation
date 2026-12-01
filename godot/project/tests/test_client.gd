@@ -760,4 +760,17 @@ func _offline_world3d() -> void:
 	w._handle(JSON.stringify({"v": 3, "type": "hello", "run_id": "imm_fb", "level": "L0", "policy": "hybrid", "world": {"id": "immeuble_aubel", "levels": ["L0", "L1"]}, "capabilities": ["snapshot", "inject"]}))
 	w._handle(JSON.stringify({"v": 3, "type": "decision", "agent": "1", "archetype": "habitue", "action": "go_exit", "target": "A", "arm": "rules", "fallback": true}))
 	_check(w._llm_fallback_count == 1 and "Repli Règles" in w._llm_badge_lbl.text and "8081" in w._llm_badge_lbl.text, "3D badge LLM : alerte Repli Règles (LLM 8081 hors-ligne) affichée")
+
+	# 7) Garde-fous exposition / extérieur mat / callout compact / reconnexion Lobby
+	_check(w._env.tonemap_mode == Environment.TONE_MAPPER_FILMIC and w._env.tonemap_exposure <= 0.75, "3D expo : tonemap Filmic <= 0.75 (%.2f)" % w._env.tonemap_exposure)
+	_check(w._sun.light_energy <= 0.75 and w._env.ambient_light_energy <= 0.32 and w._fill_light.light_energy <= 0.18, "3D lumière : sun<=0.75, ambient<=0.32, fill<=0.18")
+	var ctx_mat: StandardMaterial3D = w._material("context_building")
+	_check(ctx_mat.albedo_color.r <= 0.40 and ctx_mat.roughness >= 0.85, "3D extérieur : bâtiments contexte gris mat (r=%.2f)" % ctx_mat.albedo_color.r)
+	var plaza_ground: MeshInstance3D = w._exterior_root.get_node_or_null("UrbanPlazaGround")
+	var pg_mat: StandardMaterial3D = plaza_ground.material_override if plaza_ground != null else null
+	_check(pg_mat != null and pg_mat.albedo_color.b <= 0.35 and pg_mat.roughness >= 0.9, "3D extérieur : sol ardoise-asphalte mat (pas de rectangle bleu pâle)")
+	_check(w._callout != null and not w._callout.fixed_size and w._callout.font_size <= 28 and w._callout.pixel_size <= 0.005, "3D callout : étiquette compacte au-dessus du personnage")
+	w._launch_from_lobby("immeuble_aubel")
+	_check(not w._pending_launch.is_empty() or w._demo, "3D Lobby Lancer : tente une reconnexion WS avant tout repli Démo")
+	w._pending_launch.clear()
 	w.queue_free()

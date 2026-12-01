@@ -300,6 +300,8 @@ class Actor extends Node3D:
 var _ws := WebSocketPeer.new()
 var _demo := false
 var _live := false
+var _pending_launch: Dictionary = {}
+var _last_reconnect_ms := 0
 var _protocol_v := 3
 var _status := "connexion…"
 var _run_id := ""
@@ -484,8 +486,6 @@ func _ready() -> void:
 	_scan_character_models()
 	_scan_local_worlds()
 	_build_hud()
-	_ws.inbound_buffer_size = 8 * 1024 * 1024
-	_ws.outbound_buffer_size = 1 * 1024 * 1024
 	# Ne jamais démarrer sur un écran noir vide : précharger le monde local en toile de fond
 	var init_world := OS.get_environment("MAREE_WORLD")
 	if init_world.is_empty():
@@ -495,18 +495,31 @@ func _ready() -> void:
 		_populate_demo()
 	else:
 		_preload_preview_world(init_world)
-		var url := OS.get_environment("MAREE_WS_URL")
-		if url.is_empty():
-			url = "ws://127.0.0.1:8766"
-		var err := _ws.connect_to_url(url)
-		if err != OK:
-			_status = "hors-ligne · démo prête"
+		_connect_ws()
 	var show_lobby := true
 	if OS.get_environment("MAREE_SKIP_LOBBY") == "1" or not OS.get_environment("MAREE_CAPTURE_PATH").is_empty():
 		show_lobby = false
 	if OS.get_environment("MAREE_SHOW_LOBBY") == "1":
 		show_lobby = true
 	set_lobby_visible(show_lobby)
+
+
+func _ws_target_url() -> String:
+	var url := OS.get_environment("MAREE_WS_URL")
+	return "ws://127.0.0.1:8766" if url.is_empty() else url
+
+
+func _connect_ws() -> Error:
+	_last_reconnect_ms = Time.get_ticks_msec()
+	_ws = WebSocketPeer.new()
+	_ws.inbound_buffer_size = 8 * 1024 * 1024
+	_ws.outbound_buffer_size = 1 * 1024 * 1024
+	var err := _ws.connect_to_url(_ws_target_url())
+	if err == OK:
+		_status = "connexion…"
+	else:
+		_status = "hors-ligne · démo prête"
+	return err
 
 
 func _view_mode() -> String:
@@ -536,11 +549,19 @@ func _process(delta: float) -> void:
 			_handle(_ws.get_packet().get_string_from_utf8())
 		match _ws.get_ready_state():
 			WebSocketPeer.STATE_OPEN:
-				if _status == "connexion…" or _status == "hors-ligne · démo":
+				if _status in ["connexion…", "hors-ligne · démo", "hors-ligne · démo prête"]:
 					_status = "connecté"
 			WebSocketPeer.STATE_CLOSED:
-				if _status != "terminé" and not _demo:
+				if not _pending_launch.is_empty():
+					var pl := _pending_launch
+					_pending_launch.clear()
+					_launch_demo_world(str(pl.get("world", _world_id)), str(pl.get("level", "")))
+				elif _status != "terminé" and not _demo:
 					_status = "hors-ligne · démo"
+		if not _pending_launch.is_empty() and Time.get_ticks_msec() > int(_pending_launch.get("deadline_ms", 0)):
+			var pl2 := _pending_launch
+			_pending_launch.clear()
+			_launch_demo_world(str(pl2.get("world", _world_id)), str(pl2.get("level", "")))
 	else:
 		_demo_step(delta)
 	_update_actors(delta, now)
@@ -562,10 +583,10 @@ func _process(delta: float) -> void:
 # ======================================================================
 func _build_environment() -> void:
 	_sky_mat = ProceduralSkyMaterial.new()
-	_sky_mat.sky_top_color = Color(0.56, 0.72, 0.90)
-	_sky_mat.sky_horizon_color = Color(0.82, 0.88, 0.94)
-	_sky_mat.ground_bottom_color = Color(0.45, 0.50, 0.56)
-	_sky_mat.ground_horizon_color = Color(0.76, 0.81, 0.86)
+	_sky_mat.sky_top_color = Color(0.36, 0.56, 0.78)
+	_sky_mat.sky_horizon_color = Color(0.68, 0.75, 0.83)
+	_sky_mat.ground_bottom_color = Color(0.20, 0.23, 0.28)
+	_sky_mat.ground_horizon_color = Color(0.45, 0.50, 0.56)
 	_sky_mat.sky_curve = 0.14
 	_sky_mat.ground_curve = 0.08
 	_sky_mat.sun_angle_max = 22.0
@@ -575,16 +596,16 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.75
-	env.ambient_light_color = Color(0.88, 0.92, 0.96)
-	env.ambient_light_energy = 0.72
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.0
-	env.tonemap_white = 6.0
+	env.ambient_light_sky_contribution = 0.65
+	env.ambient_light_color = Color(0.86, 0.90, 0.94)
+	env.ambient_light_energy = 0.32
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.72
+	env.tonemap_white = 4.0
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.80, 0.86, 0.92)
-	env.fog_density = 0.0022
-	env.fog_aerial_perspective = 0.5
+	env.fog_light_color = Color(0.66, 0.73, 0.82)
+	env.fog_density = 0.0018
+	env.fog_aerial_perspective = 0.35
 	_env = env
 	var we := WorldEnvironment.new()
 	we.name = "WorldEnvironment"
@@ -593,8 +614,8 @@ func _build_environment() -> void:
 	_sun = DirectionalLight3D.new()
 	_sun.name = "SunLight"
 	_sun.rotation_degrees = Vector3(-52, -34, 0)
-	_sun.light_color = Color(1.0, 0.97, 0.92)
-	_sun.light_energy = 1.25
+	_sun.light_color = Color(1.0, 0.96, 0.90)
+	_sun.light_energy = 0.75
 	_sun.shadow_enabled = true
 	_sun.directional_shadow_max_distance = 130.0
 	_sun.shadow_bias = 0.015
@@ -604,14 +625,14 @@ func _build_environment() -> void:
 	_fill_light = DirectionalLight3D.new()
 	_fill_light.name = "SkyFillLight"
 	_fill_light.rotation_degrees = Vector3(-35, 145, 0)
-	_fill_light.light_color = Color(0.82, 0.90, 1.0)
-	_fill_light.light_energy = 0.45
+	_fill_light.light_color = Color(0.80, 0.88, 0.98)
+	_fill_light.light_energy = 0.16
 	add_child(_fill_light)
 	_bounce_light = DirectionalLight3D.new()
 	_bounce_light.name = "BounceLight"
 	_bounce_light.rotation_degrees = Vector3(65, 30, 0)
-	_bounce_light.light_color = Color(0.92, 0.90, 0.86)
-	_bounce_light.light_energy = 0.18
+	_bounce_light.light_color = Color(0.88, 0.85, 0.80)
+	_bounce_light.light_energy = 0.10
 	add_child(_bounce_light)
 
 
@@ -621,100 +642,100 @@ func _apply_world_atmosphere(world_id: String) -> void:
 		return
 	match _world_theme:
 		"immeuble_aubel":
-			# Immeuble Aubel : matinée architecturale chaude mettant en valeur la brique terre cuite & verre
-			_sky_mat.sky_top_color = Color(0.36, 0.62, 0.90)
-			_sky_mat.sky_horizon_color = Color(0.86, 0.87, 0.91)
-			_sky_mat.ground_bottom_color = Color(0.42, 0.39, 0.38)
-			_sky_mat.ground_horizon_color = Color(0.76, 0.74, 0.73)
-			_env.ambient_light_color = Color(0.96, 0.93, 0.88)
-			_env.ambient_light_energy = 0.74
-			_env.fog_light_color = Color(0.84, 0.85, 0.89)
-			_env.fog_density = 0.0019
-			_sun.light_color = Color(1.0, 0.94, 0.84)
-			_sun.light_energy = 1.28
+			# Immeuble Aubel : matinée architecturale équilibrée, brique terre cuite & pierre chaude
+			_sky_mat.sky_top_color = Color(0.28, 0.48, 0.74)
+			_sky_mat.sky_horizon_color = Color(0.68, 0.72, 0.78)
+			_sky_mat.ground_bottom_color = Color(0.20, 0.22, 0.26)
+			_sky_mat.ground_horizon_color = Color(0.46, 0.47, 0.50)
+			_env.ambient_light_color = Color(0.92, 0.89, 0.84)
+			_env.ambient_light_energy = 0.30
+			_env.fog_light_color = Color(0.66, 0.70, 0.76)
+			_env.fog_density = 0.0016
+			_sun.light_color = Color(1.0, 0.93, 0.82)
+			_sun.light_energy = 0.74
 			_sun.rotation_degrees = Vector3(-50, -34, 0)
 			if _fill_light != null:
-				_fill_light.light_color = Color(0.82, 0.90, 1.0)
-				_fill_light.light_energy = 0.44
+				_fill_light.light_color = Color(0.78, 0.86, 0.96)
+				_fill_light.light_energy = 0.15
 			if _bounce_light != null:
-				_bounce_light.light_color = Color(0.94, 0.80, 0.68)
-				_bounce_light.light_energy = 0.24
+				_bounce_light.light_color = Color(0.88, 0.76, 0.64)
+				_bounce_light.light_energy = 0.10
 		"museum_aubel":
 			# Musée Aubel : ciel couvert architectural frais + contraste galerie plus profond
-			_sky_mat.sky_top_color = Color(0.42, 0.50, 0.62)
-			_sky_mat.sky_horizon_color = Color(0.72, 0.77, 0.83)
-			_sky_mat.ground_bottom_color = Color(0.28, 0.31, 0.37)
-			_sky_mat.ground_horizon_color = Color(0.58, 0.63, 0.70)
-			_env.ambient_light_color = Color(0.82, 0.86, 0.94)
-			_env.ambient_light_energy = 0.56
-			_env.fog_light_color = Color(0.70, 0.76, 0.84)
-			_env.fog_density = 0.0026
+			_sky_mat.sky_top_color = Color(0.32, 0.40, 0.52)
+			_sky_mat.sky_horizon_color = Color(0.58, 0.64, 0.72)
+			_sky_mat.ground_bottom_color = Color(0.18, 0.21, 0.26)
+			_sky_mat.ground_horizon_color = Color(0.42, 0.46, 0.52)
+			_env.ambient_light_color = Color(0.78, 0.83, 0.92)
+			_env.ambient_light_energy = 0.26
+			_env.fog_light_color = Color(0.58, 0.64, 0.72)
+			_env.fog_density = 0.0020
 			_sun.light_color = Color(0.93, 0.95, 1.0)
-			_sun.light_energy = 0.96
+			_sun.light_energy = 0.64
 			_sun.rotation_degrees = Vector3(-48, -22, 0)
 			if _fill_light != null:
-				_fill_light.light_color = Color(0.78, 0.86, 0.98)
-				_fill_light.light_energy = 0.36
+				_fill_light.light_color = Color(0.76, 0.84, 0.96)
+				_fill_light.light_energy = 0.14
 			if _bounce_light != null:
-				_bounce_light.light_color = Color(0.96, 0.84, 0.68)
-				_bounce_light.light_energy = 0.22
+				_bounce_light.light_color = Color(0.90, 0.80, 0.66)
+				_bounce_light.light_energy = 0.09
 		"station_aubel":
-			# Gare / Métro Aubel : lumière urbaine vive et contrastée
-			_sky_mat.sky_top_color = Color(0.38, 0.62, 0.88)
-			_sky_mat.sky_horizon_color = Color(0.78, 0.85, 0.93)
-			_sky_mat.ground_bottom_color = Color(0.36, 0.40, 0.46)
-			_sky_mat.ground_horizon_color = Color(0.68, 0.74, 0.80)
-			_env.ambient_light_color = Color(0.90, 0.95, 1.0)
-			_env.ambient_light_energy = 0.70
-			_env.fog_light_color = Color(0.78, 0.85, 0.92)
-			_env.fog_density = 0.0020
-			_sun.light_color = Color(0.97, 0.99, 1.0)
-			_sun.light_energy = 1.24
+			# Gare / Métro Aubel : lumière urbaine nette et contrastée
+			_sky_mat.sky_top_color = Color(0.30, 0.50, 0.76)
+			_sky_mat.sky_horizon_color = Color(0.64, 0.72, 0.80)
+			_sky_mat.ground_bottom_color = Color(0.20, 0.23, 0.28)
+			_sky_mat.ground_horizon_color = Color(0.46, 0.51, 0.58)
+			_env.ambient_light_color = Color(0.86, 0.91, 0.96)
+			_env.ambient_light_energy = 0.30
+			_env.fog_light_color = Color(0.64, 0.72, 0.80)
+			_env.fog_density = 0.0017
+			_sun.light_color = Color(0.96, 0.98, 1.0)
+			_sun.light_energy = 0.72
 			_sun.rotation_degrees = Vector3(-56, -42, 0)
 			if _fill_light != null:
-				_fill_light.light_color = Color(0.76, 0.88, 1.0)
-				_fill_light.light_energy = 0.48
+				_fill_light.light_color = Color(0.74, 0.86, 0.98)
+				_fill_light.light_energy = 0.16
 			if _bounce_light != null:
-				_bounce_light.light_color = Color(0.86, 0.90, 0.94)
-				_bounce_light.light_energy = 0.16
+				_bounce_light.light_color = Color(0.82, 0.86, 0.90)
+				_bounce_light.light_energy = 0.08
 		"conference_aubel":
-			# Centre de Conférences : lumière de pavillon moderne équilibrée, foyer clair / auditorium profond
-			_sky_mat.sky_top_color = Color(0.40, 0.56, 0.84)
-			_sky_mat.sky_horizon_color = Color(0.80, 0.84, 0.92)
-			_sky_mat.ground_bottom_color = Color(0.32, 0.36, 0.46)
-			_sky_mat.ground_horizon_color = Color(0.66, 0.72, 0.82)
-			_env.ambient_light_color = Color(0.86, 0.90, 0.98)
-			_env.ambient_light_energy = 0.66
-			_env.fog_light_color = Color(0.76, 0.82, 0.92)
-			_env.fog_density = 0.0021
-			_sun.light_color = Color(0.98, 0.96, 0.93)
-			_sun.light_energy = 1.15
+			# Centre de Conférences : lumière de pavillon moderne équilibrée, foyer sobre / auditorium profond
+			_sky_mat.sky_top_color = Color(0.32, 0.46, 0.72)
+			_sky_mat.sky_horizon_color = Color(0.64, 0.70, 0.79)
+			_sky_mat.ground_bottom_color = Color(0.19, 0.22, 0.28)
+			_sky_mat.ground_horizon_color = Color(0.44, 0.49, 0.58)
+			_env.ambient_light_color = Color(0.84, 0.88, 0.95)
+			_env.ambient_light_energy = 0.28
+			_env.fog_light_color = Color(0.62, 0.69, 0.78)
+			_env.fog_density = 0.0018
+			_sun.light_color = Color(0.97, 0.95, 0.92)
+			_sun.light_energy = 0.70
 			_sun.rotation_degrees = Vector3(-50, -30, 0)
 			if _fill_light != null:
-				_fill_light.light_color = Color(0.80, 0.86, 1.0)
-				_fill_light.light_energy = 0.42
+				_fill_light.light_color = Color(0.78, 0.84, 0.98)
+				_fill_light.light_energy = 0.15
 			if _bounce_light != null:
-				_bounce_light.light_color = Color(0.90, 0.88, 0.94)
-				_bounce_light.light_energy = 0.20
+				_bounce_light.light_color = Color(0.86, 0.84, 0.90)
+				_bounce_light.light_energy = 0.09
 		_:
-			# Mall Aubel : atrium commercial ensoleillé, lumière chaude dorée
-			_sky_mat.sky_top_color = Color(0.46, 0.72, 0.94)
-			_sky_mat.sky_horizon_color = Color(0.88, 0.91, 0.96)
-			_sky_mat.ground_bottom_color = Color(0.48, 0.52, 0.58)
-			_sky_mat.ground_horizon_color = Color(0.80, 0.84, 0.88)
-			_env.ambient_light_color = Color(0.96, 0.94, 0.90)
-			_env.ambient_light_energy = 0.78
-			_env.fog_light_color = Color(0.86, 0.89, 0.94)
-			_env.fog_density = 0.0018
-			_sun.light_color = Color(1.0, 0.96, 0.88)
-			_sun.light_energy = 1.35
+			# Mall Aubel : atrium commercial lumineux sans surexposition
+			_sky_mat.sky_top_color = Color(0.36, 0.58, 0.82)
+			_sky_mat.sky_horizon_color = Color(0.70, 0.76, 0.84)
+			_sky_mat.ground_bottom_color = Color(0.20, 0.23, 0.28)
+			_sky_mat.ground_horizon_color = Color(0.48, 0.52, 0.58)
+			_env.ambient_light_color = Color(0.92, 0.90, 0.86)
+			_env.ambient_light_energy = 0.32
+			_env.fog_light_color = Color(0.68, 0.74, 0.82)
+			_env.fog_density = 0.0016
+			_sun.light_color = Color(1.0, 0.95, 0.86)
+			_sun.light_energy = 0.75
 			_sun.rotation_degrees = Vector3(-54, -36, 0)
 			if _fill_light != null:
-				_fill_light.light_color = Color(0.84, 0.92, 1.0)
-				_fill_light.light_energy = 0.48
+				_fill_light.light_color = Color(0.80, 0.88, 0.98)
+				_fill_light.light_energy = 0.17
 			if _bounce_light != null:
-				_bounce_light.light_color = Color(0.96, 0.92, 0.85)
-				_bounce_light.light_energy = 0.22
+				_bounce_light.light_color = Color(0.90, 0.86, 0.80)
+				_bounce_light.light_energy = 0.10
 
 
 func _build_camera() -> void:
@@ -1136,6 +1157,13 @@ func _handle_hello(m: Dictionary) -> void:
 	_refresh_exit_options()
 	_refresh_llm_badge()
 	_apply_live_state()
+	if not _pending_launch.is_empty():
+		var pw := str(_pending_launch.get("world", ""))
+		var pl := str(_pending_launch.get("level", ""))
+		var pp := str(_pending_launch.get("policy", ""))
+		_pending_launch.clear()
+		if "switch_world" in _caps and not pw.is_empty():
+			request_switch_world(pw, pl, pp)
 
 
 func _handle_playback(m: Dictionary) -> void:
@@ -2590,29 +2618,35 @@ func _build_exterior_plaza(levels: Array) -> void:
 	var c := _bounds.get_center()
 	var cx := c.x
 	var cz := c.y
-	# 1) grand sol urbain 300×300 m en béton clair
+	# 1) grand sol urbain 300×300 m en asphalte ardoise mat (sans reflet ni bleu pâle)
 	var ground := MeshInstance3D.new()
 	ground.name = "UrbanPlazaGround"
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(300.0, 300.0)
 	ground.mesh = pm
-	ground.material_override = _pbr("concrete_floor_01", 28.0, false, Color(0.76, 0.78, 0.81))
+	var ground_mat := StandardMaterial3D.new()
+	ground_mat.albedo_color = Color(0.20, 0.23, 0.28)
+	ground_mat.roughness = 0.95
+	ground_mat.metallic = 0.0
+	ground.material_override = ground_mat
 	ground.position = Vector3(cx, -0.08, cz)
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_exterior_root.add_child(ground)
 
-	# 2) trottoir / parvis surélevé autour du bâtiment (+6 m)
+	# 2) trottoir / parvis béton gris moyen autour du bâtiment (+6 m)
 	var apron := _bounds.grow(6.0)
 	var sidewalk := MeshInstance3D.new()
 	sidewalk.name = "SidewalkApron"
 	sidewalk.mesh = _box(Vector3(apron.size.x, 0.06, apron.size.y))
-	sidewalk.material_override = _pbr("interior_tiles", 6.0, false, Color(0.84, 0.85, 0.86))
+	sidewalk.material_override = _pbr("concrete_floor_01", 6.0, false, Color(0.52, 0.55, 0.59))
 	sidewalk.position = Vector3(cx, -0.05, cz)
 	sidewalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_exterior_root.add_child(sidewalk)
 
-	# bordure de trottoir
-	var curb_mat := _material("concrete")
+	# bordure de trottoir sobre
+	var curb_mat := StandardMaterial3D.new()
+	curb_mat.albedo_color = Color(0.42, 0.45, 0.49)
+	curb_mat.roughness = 0.88
 	var curb_h := 0.10
 	var p0 := apron.position
 	var p1 := Vector2(apron.end.x, apron.position.y)
@@ -2642,7 +2676,7 @@ func _build_exterior_plaza(levels: Array) -> void:
 
 	# 4) passages piétons et parvis de sortie devant chaque issue L0
 	var exit_corridors: Array = []
-	var stripe_mat := _material("white")
+	var stripe_mat := _material("crosswalk_white")
 	if not levels.is_empty():
 		var lv0: Dictionary = levels[0]
 		var centroid := _bounds.get_center()
@@ -2726,21 +2760,35 @@ func _build_exterior_plaza(levels: Array) -> void:
 	for blk in ctx_blocks:
 		var bp: Vector2 = blk[0]
 		var bs: Vector3 = blk[1]
-		var bmi := MeshInstance3D.new()
-		bmi.mesh = _box(bs)
-		bmi.material_override = ctx_mat
-		bmi.position = Vector3(bp.x, bs.y * 0.5 - 0.08, bp.y)
-		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_exterior_root.add_child(bmi)
-		# bandeaux vitrés architecturaux horizontaux
-		var floors_n := int(bs.y / 3.6)
+		# Noyau vitré sombre en retrait + bandeaux d'étage mats gris-ardoise
+		var core := MeshInstance3D.new()
+		core.mesh = _box(Vector3(maxf(bs.x - 0.24, 1.0), maxf(bs.y - 0.35, 1.0), maxf(bs.z - 0.24, 1.0)))
+		core.material_override = win_mat
+		core.position = Vector3(bp.x, (bs.y - 0.35) * 0.5 - 0.08, bp.y)
+		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_exterior_root.add_child(core)
+		# Socle rez-de-chaussée + bandeaux horizontaux en façade
+		var plinth := MeshInstance3D.new()
+		plinth.mesh = _box(Vector3(bs.x, 2.2, bs.z))
+		plinth.material_override = ctx_mat
+		plinth.position = Vector3(bp.x, 1.02, bp.y)
+		plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_exterior_root.add_child(plinth)
+		var floors_n := int(bs.y / 3.4)
 		for fi in range(1, floors_n):
-			var wmi := MeshInstance3D.new()
-			wmi.mesh = _box(Vector3(bs.x + 0.12, 1.1, bs.z + 0.12))
-			wmi.material_override = win_mat
-			wmi.position = Vector3(bp.x, float(fi) * 3.4, bp.y)
-			wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_exterior_root.add_child(wmi)
+			var spandrel := MeshInstance3D.new()
+			spandrel.mesh = _box(Vector3(bs.x, 1.55, bs.z))
+			spandrel.material_override = ctx_mat
+			spandrel.position = Vector3(bp.x, float(fi) * 3.4 + 0.55, bp.y)
+			spandrel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_exterior_root.add_child(spandrel)
+		# Acrotère / couronnement toiture mat
+		var roof := MeshInstance3D.new()
+		roof.mesh = _box(Vector3(bs.x + 0.16, 0.36, bs.z + 0.16))
+		roof.material_override = ctx_mat
+		roof.position = Vector3(bp.x, bs.y - 0.26, bp.y)
+		roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_exterior_root.add_child(roof)
 
 
 func _make_exterior_tree_planter(pt: Vector2, curb_mat: Material, grass_mat: Material, trunk_mat: Material, leaf_mat: Material) -> void:
@@ -3275,35 +3323,35 @@ func _floor_material_for_space(sid: String, kind: String) -> StandardMaterial3D:
 	match _world_theme:
 		"immeuble_aubel":
 			if sid.contains("HALL") or kind == "hall":
-				return _pbr("marble_01", 1.0, false, Color(0.98, 0.95, 0.90))
+				return _pbr("marble_01", 1.0, false, Color(0.76, 0.74, 0.70))
 			if sid.contains("COULOIR") or kind in ["passage", "couloir"]:
-				return _pbr("interior_tiles", 1.0, false, Color(0.92, 0.90, 0.86))
+				return _pbr("interior_tiles", 1.0, false, Color(0.70, 0.68, 0.65))
 			if sid.contains("REUNION") or kind == "reunion":
 				return _pbr("Carpet016", 1.0, false, Color("#2c3a4b"))
 			if sid.contains("PALIER") or kind == "palier":
-				return _pbr("concrete_floor_01", 1.0, false, Color(0.84, 0.83, 0.81))
-			return _pbr("herringbone_parquet", 1.0, false, Color(0.92, 0.84, 0.72))
+				return _pbr("concrete_floor_01", 1.0, false, Color(0.62, 0.61, 0.60))
+			return _pbr("herringbone_parquet", 1.0, false, Color(0.76, 0.68, 0.56))
 		"mall_aubel":
 			if kind in ["hall", "atrium"]:
-				return _pbr("marble_01", 1.0, false, Color(1.0, 0.97, 0.92))
+				return _pbr("marble_01", 1.0, false, Color(0.76, 0.74, 0.70))
 			if kind in ["passage", "food"]:
-				return _pbr("interior_tiles", 1.0, false, Color(0.98, 0.95, 0.88))
+				return _pbr("interior_tiles", 1.0, false, Color(0.72, 0.70, 0.66))
 		"museum_aubel":
 			if sid.contains("ENTREE") or kind == "hall":
 				return _pbr("concrete_floor_01", 1.0, false, Color("#2a303c"))
-			return _pbr("herringbone_parquet", 1.0, false, Color(0.92, 0.78, 0.58))
+			return _pbr("herringbone_parquet", 1.0, false, Color(0.76, 0.64, 0.48))
 		"station_aubel":
 			if sid.contains("QUAI"):
-				return _pbr("concrete_floor_01", 1.0, false, Color(0.68, 0.72, 0.78))
+				return _pbr("concrete_floor_01", 1.0, false, Color(0.56, 0.60, 0.65))
 			if sid.contains("PORTIQUES"):
-				return _pbr("interior_tiles", 1.0, false, Color(0.76, 0.82, 0.88))
-			return _pbr("concrete_floor_01", 1.0, false, Color(0.78, 0.81, 0.85))
+				return _pbr("interior_tiles", 1.0, false, Color(0.64, 0.69, 0.74))
+			return _pbr("concrete_floor_01", 1.0, false, Color(0.62, 0.65, 0.69))
 		"conference_aubel":
 			if sid.contains("AUDITORIUM"):
 				return _pbr("Carpet016", 1.0, false, Color("#1e2d45"))
 			if sid.contains("FOYER") or kind == "entree":
-				return _pbr("marble_01", 1.0, false, Color(0.95, 0.97, 1.0))
-			return _pbr("interior_tiles", 1.0, false, Color(0.84, 0.86, 0.92))
+				return _pbr("marble_01", 1.0, false, Color(0.74, 0.75, 0.77))
+			return _pbr("interior_tiles", 1.0, false, Color(0.68, 0.70, 0.74))
 	return _floor_material(kind)
 
 
@@ -3316,7 +3364,7 @@ func _floor_material(kind: String) -> StandardMaterial3D:
 				break
 	if tex.is_empty():
 		tex = "concrete_floor_01"
-	return _pbr(tex, 1.0, false, Color(0.82, 0.8, 0.78) if tex == "herringbone_parquet" else Color.WHITE)
+	return _pbr(tex, 1.0, false, Color(0.72, 0.68, 0.62) if tex == "herringbone_parquet" else Color(0.74, 0.73, 0.70))
 
 
 func _material(key: String) -> StandardMaterial3D:
@@ -3327,34 +3375,34 @@ func _material(key: String) -> StandardMaterial3D:
 	match key:
 		"terracotta_brick":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#b85d3b")
-			m.roughness = 0.82
+			m.albedo_color = Color("#9b482a")
+			m.roughness = 0.86
 		"terracotta_shell":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color(0.76, 0.39, 0.25, 0.22)
+			m.albedo_color = Color(0.64, 0.31, 0.19, 0.24)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.roughness = 0.72
+			m.roughness = 0.76
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"facade_glass":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color(0.45, 0.70, 0.86, 0.42)
+			m.albedo_color = Color(0.36, 0.56, 0.72, 0.42)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.metallic = 0.24
-			m.roughness = 0.08
+			m.metallic = 0.22
+			m.roughness = 0.10
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"drywall":
-			m = _pbr("white_plaster_02", 0.35, true, Color("#f2efe9"))
+			m = _pbr("white_plaster_02", 0.35, true, Color("#c9c3b8"))
 		"door_frame":
 			m = StandardMaterial3D.new()
 			m.albedo_color = Color("#3b2f2a")
 			m.roughness = 0.46
 			m.metallic = 0.12
 		"desk_top":
-			m = _pbr("wooden_panels", 0.4, true, Color("#c9a57b"))
+			m = _pbr("wooden_panels", 0.4, true, Color("#ad8962"))
 		"plaster":
-			m = _pbr("white_plaster_02", 0.3, true, Color("#f4f1ea"))
+			m = _pbr("white_plaster_02", 0.3, true, Color("#ccc6bc"))
 		"museum_wall":
-			m = _pbr("white_plaster_02", 0.3, true, Color("#d7d4cc"))
+			m = _pbr("white_plaster_02", 0.3, true, Color("#b5b0a6"))
 		"museum_charcoal":
 			m = StandardMaterial3D.new()
 			m.albedo_color = Color("#2c333f")
@@ -3364,7 +3412,7 @@ func _material(key: String) -> StandardMaterial3D:
 			m.albedo_color = Color("#232934")
 			m.roughness = 0.55
 		"station_tile_white":
-			m = _pbr("interior_tiles", 0.45, true, Color("#eef3f8"))
+			m = _pbr("interior_tiles", 0.45, true, Color("#bfc8d1"))
 		"station_metro_blue":
 			m = StandardMaterial3D.new()
 			m.albedo_color = Color("#1d4ed8")
@@ -3377,11 +3425,11 @@ func _material(key: String) -> StandardMaterial3D:
 		"stage_wood":
 			m = _pbr("wooden_panels", 0.35, true, Color("#5c4033"))
 		"wood":
-			m = _pbr("wooden_panels", 0.3, true, Color("#d4c0a4"))
+			m = _pbr("wooden_panels", 0.3, true, Color("#b09c80"))
 		"concrete":
-			m = _pbr("concrete_panels", 0.3, true, Color("#c9ced4"))
+			m = _pbr("concrete_panels", 0.3, true, Color("#98a0ab"))
 		"slab":
-			m = _pbr("concrete_floor_01", 0.25, true, Color("#adb5be"))
+			m = _pbr("concrete_floor_01", 0.25, true, Color("#7c848f"))
 		"steel":
 			m = StandardMaterial3D.new()
 			m.albedo_color = Color("#4a5568")
@@ -3427,45 +3475,50 @@ func _material(key: String) -> StandardMaterial3D:
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		"asphalt":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#4b5563")
-			m.roughness = 0.92
+			m.albedo_color = Color(0.16, 0.19, 0.24)
+			m.roughness = 0.95
 		"plaza_accent":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#cbd5e1")
-			m.roughness = 0.78
+			m.albedo_color = Color(0.60, 0.63, 0.67)
+			m.roughness = 0.85
 		"grass":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#4d8b47")
-			m.roughness = 0.9
+			m.albedo_color = Color("#3f743b")
+			m.roughness = 0.92
 		"bark":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#6b513d")
+			m.albedo_color = Color("#5b4433")
 			m.roughness = 0.92
 		"foliage":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#3f7b44")
-			m.roughness = 0.85
+			m.albedo_color = Color("#34683a")
+			m.roughness = 0.88
 		"context_building":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#cdd4dc")
-			m.roughness = 0.82
+			m.albedo_color = Color(0.32, 0.36, 0.42)
+			m.roughness = 0.90
+			m.metallic = 0.0
 		"context_window":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#6b7c93")
-			m.metallic = 0.25
-			m.roughness = 0.22
+			m.albedo_color = Color(0.13, 0.17, 0.23)
+			m.metallic = 0.15
+			m.roughness = 0.42
+		"crosswalk_white":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color(0.84, 0.86, 0.88)
+			m.roughness = 0.72
 		"bush":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#3f7d3a")
-			m.roughness = 0.9
+			m.albedo_color = Color("#366b32")
+			m.roughness = 0.90
 		"dark":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#2b3038")
-			m.roughness = 0.6
+			m.albedo_color = Color("#262b33")
+			m.roughness = 0.65
 		"white":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#ece9e2")
-			m.roughness = 0.5
+			m.albedo_color = Color("#c8c4bc")
+			m.roughness = 0.65
 		_:
 			m = StandardMaterial3D.new()
 	_mat_cache[k] = m
@@ -4155,10 +4208,10 @@ func _build_overlay_nodes() -> void:
 	_fx_root.add_child(_perception)
 	_callout = Label3D.new()
 	_callout.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_callout.font_size = 36
-	_callout.fixed_size = true
-	_callout.pixel_size = 0.0007
-	_callout.outline_size = 12
+	_callout.font_size = 24
+	_callout.fixed_size = false
+	_callout.pixel_size = 0.0045
+	_callout.outline_size = 6
 	_callout.outline_modulate = Color(0.02, 0.04, 0.08, 0.95)
 	_callout.modulate = Color("#e0f2fe")
 	_callout.no_depth_test = true
@@ -4335,7 +4388,7 @@ func _update_overlay(now: float) -> void:
 	_perception.scale = Vector3(HEARING_R, 1.0, HEARING_R)
 	_callout.visible = true
 	_callout.text = "%s · %s" % [_selected, _state_label(_selected)]
-	_callout.position = pos + Vector3(0, 2.35, 0)
+	_callout.position = pos + Vector3(0, 2.15, 0)
 	_callout.modulate = Color("#fecaca") if a.threatened else Color("#e0f2fe")
 	_overlay_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	# cercle de perception / audition
@@ -4986,6 +5039,9 @@ func set_lobby_visible(vis: bool) -> void:
 	if _lobby != null:
 		_lobby.visible = vis
 		if vis:
+			if OS.get_environment("MAREE_DEMO") != "1" and _ws.get_ready_state() == WebSocketPeer.STATE_CLOSED and Time.get_ticks_msec() - _last_reconnect_ms > 2000:
+				_demo = false
+				_connect_ws()
 			_refresh_lobby()
 
 
@@ -5130,8 +5186,27 @@ func _launch_from_lobby(wid: String) -> void:
 	set_lobby_visible(false)
 	if _live_or_open() and ("switch_world" in _caps):
 		_demo = false
+		_pending_launch.clear()
 		request_switch_world(wid, lvl, pol)
+		return
+	if OS.get_environment("MAREE_DEMO") == "1":
+		_launch_demo_world(wid, lvl)
+		return
+	var st := _ws.get_ready_state()
+	var err := OK
+	if st == WebSocketPeer.STATE_CLOSED or st == WebSocketPeer.STATE_CLOSING:
+		err = _connect_ws()
+	if err == OK:
+		_demo = false
+		_pending_launch = {
+			"world": wid,
+			"level": lvl,
+			"policy": pol,
+			"deadline_ms": Time.get_ticks_msec() + 1800,
+		}
+		_show_toast("Connexion au serveur live…", 2.0)
 	else:
+		_pending_launch.clear()
 		_launch_demo_world(wid, lvl)
 
 

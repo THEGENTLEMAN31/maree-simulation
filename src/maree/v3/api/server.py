@@ -903,6 +903,7 @@ async def serve_simulation(
     tick_ms: float = 0.0,
     wait_client: bool = False,
     hold_s: float = 1.5,
+    keep_alive: bool = False,
     world_builder: Callable[..., tuple[Simulation, list[Any]]] | None = None,
     saved_dir: Path | str = DEFAULT_SAVED_DIR,
 ) -> None:
@@ -1182,6 +1183,9 @@ async def serve_simulation(
 
                 sim_task = asyncio.create_task(run_sim_loop(current_sim, current_timesteps))
             else:
+                if keep_alive:
+                    pending_cmd = await switch_queue.get()
+                    continue
                 if hold_s > 0:
                     loop = asyncio.get_running_loop()
                     deadline = loop.time() + hold_s
