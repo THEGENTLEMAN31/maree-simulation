@@ -80,26 +80,26 @@ const WORLD_META := {
 	"mall_aubel": {
 		"title": "Mall Aubel",
 		"badge": "2 ÉTAGES · ATRIUM",
-		"desc": "Galerie commerciale à 2 niveaux, atrium central, boutiques vitrées et 5 issues.",
-		"accent": "#38bdf8",
+		"desc": "Galerie commerciale lumineuse à 2 niveaux, boutiques colorées, atrium central et 5 sorties.",
+		"accent": "#0d9488",
 	},
 	"museum_aubel": {
 		"title": "Musée Aubel",
-		"badge": "GALERIE · GOULOT",
-		"desc": "Hall d'entrée, galerie étroite et rotonde des sculptures avec 3 issues asymétriques.",
-		"accent": "#f59e0b",
+		"badge": "GALERIE · ROTONDE",
+		"desc": "Hall en basalte sombre, galerie d'art en parquet chêne et rotonde des sculptures à goulot étroit.",
+		"accent": "#d97706",
 	},
 	"station_aubel": {
 		"title": "Gare / Métro Aubel",
-		"badge": "TRANSIT · PORTIQUES",
-		"desc": "Grand hall de gare, îlots de portiques de contrôle et flux d'évacuation rapide.",
-		"accent": "#34d399",
+		"badge": "TRANSIT · QUAIS",
+		"desc": "Grand hall de métro, portiques de contrôle et quais Nord/Sud balisés à flux rapide.",
+		"accent": "#eab308",
 	},
 	"conference_aubel": {
 		"title": "Centre de Conférences",
-		"badge": "AUDITORIUM · FOYER",
-		"desc": "Grand auditorium, foyer d'accueil vitré et dégagements latéraux.",
-		"accent": "#a78bfa",
+		"badge": "AUDITORIUM · SCÈNE",
+		"desc": "Foyer vitré en marbre, grand auditorium à gradins et scène de conférence à dégagements latéraux.",
+		"accent": "#6366f1",
 	},
 }
 const ARCHETYPE_MODEL := {
@@ -266,6 +266,18 @@ var _overlay_drawn := false
 var _perception: MeshInstance3D
 var _callout: Label3D
 var _sun: DirectionalLight3D
+var _fill_light: DirectionalLight3D
+var _bounce_light: DirectionalLight3D
+var _sky_mat: ProceduralSkyMaterial
+var _world_theme := "mall_aubel"
+
+# --- lecture & sessions -----------------------------------------------
+var _paused := false
+var _sim_speed := 1.0
+var _is_replay := false
+var _saved_sessions: Array = []
+var _toast_text := ""
+var _toast_until := -1000.0
 
 # --- caméra -----------------------------------------------------------
 var _cam: Camera3D
@@ -279,6 +291,11 @@ var _d_dist := 38.0
 var _d_yaw := 0.12
 var _d_pitch := 0.62
 var _follow_off := 0.45
+var _follow_yaw := 0.45
+var _follow_pitch := 0.45
+var _lmb := false
+var _lmb_press_pos := Vector2.ZERO
+var _lmb_dragged := false
 var _rmb := false
 var _mmb := false
 
@@ -310,11 +327,30 @@ var _follow_btn: Button
 var _banner: PanelContainer
 var _banner_lbl: Label
 var _notes_lbl: Label
+var _compass_btn: Button
+var _playback_dock: PanelContainer
+var _restart_btn: Button
+var _pause_btn: Button
+var _save_btn: Button
+var _sessions_btn: Button
+var _speed_btns: Dictionary = {}
+var _dock_tick_lbl: Label
+var _sessions_modal: Control
+var _sessions_list_box: VBoxContainer
+var _help_btn: Button
+var _help_panel: PanelContainer
+var _toast_panel: PanelContainer
+var _toast_lbl: Label
 var _lobby: Control
 var _lobby_grid: GridContainer
 var _lobby_status_lbl: Label
 var _lobby_btn: Button
 var _lobby_cards: Dictionary = {}     # wid -> {level_opt, policy_opt, launch_btn}
+var _lobby_tab_worlds: Button
+var _lobby_tab_sessions: Button
+var _lobby_worlds_wrap: Control
+var _lobby_sessions_wrap: Control
+var _lobby_sessions_box: VBoxContainer
 var _fps_t := 0.0
 var _fps_n := 0
 var _fps_on := false
@@ -428,16 +464,16 @@ func _process(delta: float) -> void:
 # Environnement, lumière, caméra
 # ======================================================================
 func _build_environment() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.56, 0.72, 0.90)
-	sky_mat.sky_horizon_color = Color(0.82, 0.88, 0.94)
-	sky_mat.ground_bottom_color = Color(0.45, 0.50, 0.56)
-	sky_mat.ground_horizon_color = Color(0.76, 0.81, 0.86)
-	sky_mat.sky_curve = 0.14
-	sky_mat.ground_curve = 0.08
-	sky_mat.sun_angle_max = 22.0
+	_sky_mat = ProceduralSkyMaterial.new()
+	_sky_mat.sky_top_color = Color(0.56, 0.72, 0.90)
+	_sky_mat.sky_horizon_color = Color(0.82, 0.88, 0.94)
+	_sky_mat.ground_bottom_color = Color(0.45, 0.50, 0.56)
+	_sky_mat.ground_horizon_color = Color(0.76, 0.81, 0.86)
+	_sky_mat.sky_curve = 0.14
+	_sky_mat.ground_curve = 0.08
+	_sky_mat.sun_angle_max = 22.0
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	sky.sky_material = _sky_mat
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -468,18 +504,101 @@ func _build_environment() -> void:
 	_sun.shadow_normal_bias = 0.8
 	_sun.directional_shadow_blend_splits = true
 	add_child(_sun)
-	var fill := DirectionalLight3D.new()
-	fill.name = "SkyFillLight"
-	fill.rotation_degrees = Vector3(-35, 145, 0)
-	fill.light_color = Color(0.82, 0.90, 1.0)
-	fill.light_energy = 0.45
-	add_child(fill)
-	var bounce := DirectionalLight3D.new()
-	bounce.name = "BounceLight"
-	bounce.rotation_degrees = Vector3(65, 30, 0)
-	bounce.light_color = Color(0.92, 0.90, 0.86)
-	bounce.light_energy = 0.18
-	add_child(bounce)
+	_fill_light = DirectionalLight3D.new()
+	_fill_light.name = "SkyFillLight"
+	_fill_light.rotation_degrees = Vector3(-35, 145, 0)
+	_fill_light.light_color = Color(0.82, 0.90, 1.0)
+	_fill_light.light_energy = 0.45
+	add_child(_fill_light)
+	_bounce_light = DirectionalLight3D.new()
+	_bounce_light.name = "BounceLight"
+	_bounce_light.rotation_degrees = Vector3(65, 30, 0)
+	_bounce_light.light_color = Color(0.92, 0.90, 0.86)
+	_bounce_light.light_energy = 0.18
+	add_child(_bounce_light)
+
+
+func _apply_world_atmosphere(world_id: String) -> void:
+	_world_theme = world_id if not world_id.is_empty() else "mall_aubel"
+	if _env == null or _sky_mat == null or _sun == null:
+		return
+	match _world_theme:
+		"museum_aubel":
+			# Musée Aubel : ciel couvert architectural frais + contraste galerie plus profond
+			_sky_mat.sky_top_color = Color(0.42, 0.50, 0.62)
+			_sky_mat.sky_horizon_color = Color(0.72, 0.77, 0.83)
+			_sky_mat.ground_bottom_color = Color(0.28, 0.31, 0.37)
+			_sky_mat.ground_horizon_color = Color(0.58, 0.63, 0.70)
+			_env.ambient_light_color = Color(0.82, 0.86, 0.94)
+			_env.ambient_light_energy = 0.56
+			_env.fog_light_color = Color(0.70, 0.76, 0.84)
+			_env.fog_density = 0.0026
+			_sun.light_color = Color(0.93, 0.95, 1.0)
+			_sun.light_energy = 0.96
+			_sun.rotation_degrees = Vector3(-48, -22, 0)
+			if _fill_light != null:
+				_fill_light.light_color = Color(0.78, 0.86, 0.98)
+				_fill_light.light_energy = 0.36
+			if _bounce_light != null:
+				_bounce_light.light_color = Color(0.96, 0.84, 0.68)
+				_bounce_light.light_energy = 0.22
+		"station_aubel":
+			# Gare / Métro Aubel : lumière urbaine vive et contrastée
+			_sky_mat.sky_top_color = Color(0.38, 0.62, 0.88)
+			_sky_mat.sky_horizon_color = Color(0.78, 0.85, 0.93)
+			_sky_mat.ground_bottom_color = Color(0.36, 0.40, 0.46)
+			_sky_mat.ground_horizon_color = Color(0.68, 0.74, 0.80)
+			_env.ambient_light_color = Color(0.90, 0.95, 1.0)
+			_env.ambient_light_energy = 0.70
+			_env.fog_light_color = Color(0.78, 0.85, 0.92)
+			_env.fog_density = 0.0020
+			_sun.light_color = Color(0.97, 0.99, 1.0)
+			_sun.light_energy = 1.24
+			_sun.rotation_degrees = Vector3(-56, -42, 0)
+			if _fill_light != null:
+				_fill_light.light_color = Color(0.76, 0.88, 1.0)
+				_fill_light.light_energy = 0.48
+			if _bounce_light != null:
+				_bounce_light.light_color = Color(0.86, 0.90, 0.94)
+				_bounce_light.light_energy = 0.16
+		"conference_aubel":
+			# Centre de Conférences : lumière de pavillon moderne équilibrée, foyer clair / auditorium profond
+			_sky_mat.sky_top_color = Color(0.40, 0.56, 0.84)
+			_sky_mat.sky_horizon_color = Color(0.80, 0.84, 0.92)
+			_sky_mat.ground_bottom_color = Color(0.32, 0.36, 0.46)
+			_sky_mat.ground_horizon_color = Color(0.66, 0.72, 0.82)
+			_env.ambient_light_color = Color(0.86, 0.90, 0.98)
+			_env.ambient_light_energy = 0.66
+			_env.fog_light_color = Color(0.76, 0.82, 0.92)
+			_env.fog_density = 0.0021
+			_sun.light_color = Color(0.98, 0.96, 0.93)
+			_sun.light_energy = 1.15
+			_sun.rotation_degrees = Vector3(-50, -30, 0)
+			if _fill_light != null:
+				_fill_light.light_color = Color(0.80, 0.86, 1.0)
+				_fill_light.light_energy = 0.42
+			if _bounce_light != null:
+				_bounce_light.light_color = Color(0.90, 0.88, 0.94)
+				_bounce_light.light_energy = 0.20
+		_:
+			# Mall Aubel : atrium commercial ensoleillé, lumière chaude dorée
+			_sky_mat.sky_top_color = Color(0.46, 0.72, 0.94)
+			_sky_mat.sky_horizon_color = Color(0.88, 0.91, 0.96)
+			_sky_mat.ground_bottom_color = Color(0.48, 0.52, 0.58)
+			_sky_mat.ground_horizon_color = Color(0.80, 0.84, 0.88)
+			_env.ambient_light_color = Color(0.96, 0.94, 0.90)
+			_env.ambient_light_energy = 0.78
+			_env.fog_light_color = Color(0.86, 0.89, 0.94)
+			_env.fog_density = 0.0018
+			_sun.light_color = Color(1.0, 0.96, 0.88)
+			_sun.light_energy = 1.35
+			_sun.rotation_degrees = Vector3(-54, -36, 0)
+			if _fill_light != null:
+				_fill_light.light_color = Color(0.84, 0.92, 1.0)
+				_fill_light.light_energy = 0.48
+			if _bounce_light != null:
+				_bounce_light.light_color = Color(0.96, 0.92, 0.85)
+				_bounce_light.light_energy = 0.22
 
 
 func _build_camera() -> void:
@@ -540,15 +659,26 @@ func _update_camera(delta: float) -> void:
 			release_follow()
 		else:
 			_d_target = a.position + Vector3(0, 1.25, 0)
-			_d_dist = clampf(_d_dist, 3.0, 9.0)
-			_d_yaw = a.yaw + PI + _follow_off
-			_d_pitch = clampf(_d_pitch, 0.15, 0.9)
+			_d_dist = clampf(_d_dist, 2.0, 12.0)
+			_d_yaw = _follow_yaw
+			_d_pitch = clampf(_follow_pitch, 0.15, 1.48)
 	var k := 1.0 - exp(-delta * 7.0)
 	_target = _target.lerp(_d_target, k)
 	_dist = lerpf(_dist, _d_dist, k)
 	_yaw = lerp_angle(_yaw, _d_yaw, k)
 	_pitch = lerpf(_pitch, _d_pitch, k)
 	_place_camera()
+
+
+func reset_camera_view() -> void:
+	release_follow()
+	_frame_overview()
+
+
+func _compass_cardinal(yaw_rad: float) -> String:
+	var deg := fposmod(rad_to_deg(yaw_rad), 360.0)
+	var dirs := ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]
+	return dirs[int(round(deg / 45.0)) % 8]
 
 
 func _pan(v: Vector2) -> void:
@@ -587,9 +717,13 @@ func set_camera_mode(mode: String) -> void:
 func follow_selected() -> void:
 	if _selected.is_empty() or not _actors.has(_selected):
 		return
+	var a: Actor = _actors[_selected]
 	_cam_mode = "follow"
-	_d_dist = 5.6
-	_d_pitch = 0.58
+	_d_dist = 4.8
+	_follow_yaw = a.yaw + PI + 0.45
+	_follow_pitch = 0.46
+	_d_yaw = _follow_yaw
+	_d_pitch = _follow_pitch
 	_follow_off = 0.45
 	_sync_follow_button()
 
@@ -597,8 +731,8 @@ func follow_selected() -> void:
 func release_follow() -> void:
 	if _cam_mode == "follow":
 		_cam_mode = "free"
-		_d_dist = clampf(_d_dist * 3.5, 14.0, 80.0)
-		_d_pitch = 0.8
+		_d_dist = clampf(_d_dist * 3.2, 12.0, 80.0)
+		_d_pitch = clampf(_d_pitch, 0.45, 0.85)
 	_sync_follow_button()
 
 
@@ -616,37 +750,50 @@ func _sync_follow_button() -> void:
 
 
 # ======================================================================
-# Entrées
+# Entrées (Google Maps Pan + Orbite 360° libre y compris en suivi)
 # ======================================================================
 func _unhandled_input(event: InputEvent) -> void:
 	if _cam == null:
 		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		var min_d := 2.0 if _cam_mode == "follow" else 2.2
+		var max_d := 12.0 if _cam_mode == "follow" else 260.0
 		match mb.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
 				if mb.pressed:
-					_d_dist = clampf(_d_dist * 0.88, 3.0, 260.0)
+					_d_dist = clampf(_d_dist * 0.88, min_d, max_d)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if mb.pressed:
-					_d_dist = clampf(_d_dist * 1.14, 3.0, 260.0)
+					_d_dist = clampf(_d_dist * 1.14, min_d, max_d)
 			MOUSE_BUTTON_RIGHT:
 				_rmb = mb.pressed
 			MOUSE_BUTTON_MIDDLE:
 				_mmb = mb.pressed
 			MOUSE_BUTTON_LEFT:
 				if mb.pressed:
-					_click(mb.position)
+					_lmb = true
+					_lmb_press_pos = mb.position
+					_lmb_dragged = false
+				else:
+					if _lmb and not _lmb_dragged and not mb.ctrl_pressed:
+						_click(mb.position)
+					_lmb = false
+					_lmb_dragged = false
 	elif event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
-		if _rmb:
-			if _cam_mode == "follow":
-				_follow_off -= mm.relative.x * 0.006
-			else:
-				_d_yaw -= mm.relative.x * 0.006
-			_d_pitch = clampf(_d_pitch + mm.relative.y * 0.005, 0.08, 1.5)
+		if _lmb:
+			if not _lmb_dragged and mm.position.distance_to(_lmb_press_pos) > 5.0:
+				_lmb_dragged = true
+			if _lmb_dragged:
+				if mm.ctrl_pressed:
+					_orbit_delta(mm.relative)
+				elif _cam_mode == "free":
+					_pan(Vector2(-mm.relative.x, -mm.relative.y) * _d_dist * 0.0018)
+		elif _rmb:
+			_orbit_delta(mm.relative)
 		elif _mmb and _cam_mode == "free":
-			_pan(Vector2(-mm.relative.x, -mm.relative.y) * _d_dist * 0.0016)
+			_pan(Vector2(-mm.relative.x, -mm.relative.y) * _d_dist * 0.0018)
 	elif event is InputEventKey:
 		var k := event as InputEventKey
 		if not k.pressed or k.echo:
@@ -660,15 +807,33 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_floor_mode("cut")
 			KEY_F:
 				toggle_follow()
+			KEY_SPACE:
+				if get_viewport().gui_get_focus_owner() == null:
+					toggle_pause()
 			KEY_ESCAPE:
-				if _cam_mode == "follow":
+				if _help_panel != null and _help_panel.visible:
+					_help_panel.visible = false
+				elif _sessions_modal != null and _sessions_modal.visible:
+					_sessions_modal.visible = false
+				elif _cam_mode == "follow":
 					release_follow()
 				elif _lobby != null and _lobby.visible:
 					set_lobby_visible(false)
 				else:
 					select_agent("")
 			KEY_HOME:
-				_frame_overview()
+				reset_camera_view()
+
+
+func _orbit_delta(rel: Vector2) -> void:
+	if _cam_mode == "follow":
+		_follow_yaw -= rel.x * 0.0065
+		_follow_pitch = clampf(_follow_pitch + rel.y * 0.0055, 0.15, 1.48)
+		_d_yaw = _follow_yaw
+		_d_pitch = _follow_pitch
+	else:
+		_d_yaw -= rel.x * 0.0065
+		_d_pitch = clampf(_d_pitch + rel.y * 0.0055, 0.15, 1.48)
 
 
 func _click(pos: Vector2) -> void:
@@ -796,6 +961,12 @@ func _handle(text: String) -> void:
 			_status = "terminé"
 		"injection":
 			_note("injecté : %s" % _s(m, "kind", "?"))
+		"playback":
+			_handle_playback(m)
+		"session_saved":
+			_handle_session_saved(m)
+		"sessions_list":
+			_handle_sessions_list(m)
 
 
 func _handle_hello(m: Dictionary) -> void:
@@ -803,6 +974,13 @@ func _handle_hello(m: Dictionary) -> void:
 	_caps = m.get("capabilities", []) if typeof(m.get("capabilities")) == TYPE_ARRAY else []
 	_live = ("inject" in _caps) if m.has("capabilities") else bool(m.get("live", false))
 	_total_agents = int(m.get("agents", _total_agents))
+	_is_replay = bool(m.get("replay", false))
+	if m.has("paused"):
+		_paused = bool(m.get("paused", false))
+	if m.has("speed") and m.get("speed") != null:
+		_sim_speed = clampf(float(m.get("speed", 1.0)), 0.25, 4.0)
+	if typeof(m.get("saved_sessions")) == TYPE_ARRAY:
+		_saved_sessions = m["saved_sessions"]
 	var new_run := _s(m, "run_id")
 	var wi: Variant = m.get("world", {})
 	var wid := _world_id
@@ -831,11 +1009,116 @@ func _handle_hello(m: Dictionary) -> void:
 		_policies = m["available_policies"]
 	if m.get("policy") != null:
 		_policy = str(m.get("policy"))
-	_status = ("live" if _live else "rejeu")
+	_status = "rejeu" if _is_replay else ("live" if _live else "rejeu")
 	_refresh_world_picker()
 	_refresh_lobby()
+	_refresh_sessions_ui()
+	_sync_playback_ui()
 	_refresh_exit_options()
 	_apply_live_state()
+
+
+func _handle_playback(m: Dictionary) -> void:
+	if m.has("paused"):
+		_paused = bool(m.get("paused", false))
+	if m.has("speed") and m.get("speed") != null:
+		_sim_speed = clampf(float(m.get("speed", 1.0)), 0.25, 4.0)
+	_sync_playback_ui()
+
+
+func _handle_session_saved(m: Dictionary) -> void:
+	if typeof(m.get("saved_sessions")) == TYPE_ARRAY:
+		_saved_sessions = m["saved_sessions"]
+	elif typeof(m.get("session")) == TYPE_DICTIONARY:
+		_saved_sessions.append(m["session"])
+	var meta: Dictionary = m.get("session", {}) if typeof(m.get("session")) == TYPE_DICTIONARY else {}
+	var sname := _s(meta, "name", _s(meta, "world_id", "session"))
+	_show_toast("✔ Session sauvegardée · %s" % sname)
+	_refresh_sessions_ui()
+	_refresh_lobby()
+
+
+func _handle_sessions_list(m: Dictionary) -> void:
+	if typeof(m.get("sessions")) == TYPE_ARRAY:
+		_saved_sessions = m["sessions"]
+	elif typeof(m.get("saved_sessions")) == TYPE_ARRAY:
+		_saved_sessions = m["saved_sessions"]
+	_refresh_sessions_ui()
+	_refresh_lobby()
+
+
+func _show_toast(msg: String, duration_s: float = 4.0) -> void:
+	_toast_text = msg
+	_toast_until = Time.get_ticks_msec() / 1000.0 + duration_s
+	_note(msg)
+
+
+func restart_simulation() -> void:
+	_paused = false
+	_sync_playback_ui()
+	if _demo:
+		_launch_demo_world(_world_id, _sim_level)
+		_show_toast("↺ Simulation redémarrée")
+		return
+	_send({"type": "restart"})
+	_show_toast("↺ Redémarrage demandé")
+
+
+func toggle_pause() -> void:
+	if _demo:
+		_paused = not _paused
+		_sync_playback_ui()
+		return
+	var next_paused := not _paused
+	_paused = next_paused
+	_sync_playback_ui()
+	_send({"type": "pause" if next_paused else "resume"})
+
+
+func set_sim_speed(spd: float) -> void:
+	_sim_speed = clampf(spd, 0.25, 4.0)
+	_sync_playback_ui()
+	if not _demo:
+		_send({"type": "set_speed", "speed": _sim_speed})
+
+
+func save_current_session() -> void:
+	if _demo:
+		_show_toast("💾 Sauvegarde disponible en mode serveur live")
+		return
+	_send({"type": "save_session"})
+
+
+func open_sessions_modal() -> void:
+	if _sessions_modal == null:
+		return
+	_sessions_modal.visible = not _sessions_modal.visible
+	if _sessions_modal.visible:
+		_refresh_sessions_ui()
+		if not _demo and _live_or_open():
+			_send({"type": "list_sessions"}, true)
+
+
+func replay_saved_session(session_id: String) -> void:
+	if session_id.is_empty():
+		return
+	if _sessions_modal != null:
+		_sessions_modal.visible = false
+	set_lobby_visible(false)
+	_demo = false
+	_paused = false
+	_sync_playback_ui()
+	_send({"type": "replay_session", "session_id": session_id})
+	_show_toast("▶ Lecture de la session %s" % session_id)
+
+
+func _sync_playback_ui() -> void:
+	if _pause_btn != null:
+		_pause_btn.text = "▶ Reprendre" if _paused else "⏸ Pause"
+		_pause_btn.set_pressed_no_signal(_paused)
+	for spd in _speed_btns:
+		var b: Button = _speed_btns[spd]
+		b.set_pressed_no_signal(absf(float(spd) - _sim_speed) < 0.05)
 
 
 func _reset_run_state() -> void:
@@ -1286,7 +1569,10 @@ func _populate_demo() -> void:
 
 
 func _demo_step(delta: float) -> void:
-	_demo_t += delta
+	if _paused and delta > 0.0:
+		return
+	var dt := delta * _sim_speed
+	_demo_t += dt
 	var moving := _demo_t > 2.0
 	var list: Array = []
 	for d in _demo_agents:
@@ -1306,7 +1592,7 @@ func _demo_step(delta: float) -> void:
 					a0.evacuated = true
 					a0.visible = false
 				continue
-			var step := to.normalized() * float(d["speed"]) * delta
+			var step := to.normalized() * float(d["speed"]) * dt
 			var np := p + step
 			if _walkable(_level_dict(_sim_level), np, 0.35):
 				p = np
@@ -1316,7 +1602,7 @@ func _demo_step(delta: float) -> void:
 		e["pos"] = [p.x, p.y]
 		list.append(e)
 		_apply_position(aid, e)
-	_tick += 1 if delta > 0.0 and fmod(_demo_t, 0.5) < delta else 0
+	_tick += 1 if dt > 0.0 and fmod(_demo_t, 0.5) < dt else 0
 	_snap = {"tick": _tick, "agents": list, "smoke_active": not _smoke.is_empty(), "smoke": _smoke}
 
 
@@ -1410,6 +1696,10 @@ func clear_world() -> void:
 func build_world(world: Dictionary) -> void:
 	clear_world()
 	_world = world
+	var wid := _s(world, "world_id", _s(world, "id", _world_id))
+	if not wid.is_empty():
+		_world_id = wid
+	_apply_world_atmosphere(_world_id)
 	var levels: Array = []
 	for lv in world.get("levels", []):
 		if typeof(lv) == TYPE_DICTIONARY and (lv as Dictionary).has("outline"):
@@ -1444,6 +1734,7 @@ func build_world(world: Dictionary) -> void:
 		_bounds = bb
 	for lv in levels:
 		_build_level(lv)
+	_build_world_landmarks(_world_id, levels)
 	_build_exterior_plaza(levels)
 	_build_vertical(world, levels)
 	_build_hazard_markers(world)
@@ -1480,16 +1771,17 @@ func _build_level(lv: Dictionary) -> void:
 		var slab := _prism(piece, 0.26, slab_mat, -0.28, false)
 		root.add_child(slab)
 		floors.append({"mesh": slab, "mat": slab_mat})
-	# sols par espace, texturés selon `kind`
+	# sols par espace, différenciés selon le monde + `kind` + `id`
 	for sp in spaces:
+		var sid := _s(sp, "id")
 		var kind := _s(sp, "kind", "hall")
-		var fm := _floor_material(kind)
+		var fm := _floor_material_for_space(sid, kind)
 		for piece in _floor_pieces(_pv2(sp.get("polygon", [])), holes):
 			var mi := _flat_mesh(piece, 0.0, fm)
 			root.add_child(mi)
 			floors.append({"mesh": mi, "mat": fm})
 		var sc := _bbox(_pv2(sp.get("polygon", []))).get_center()
-		var lab := _floor_label(_s(sp, "id").trim_prefix("S_").replace("_", " "), Vector3(sc.x, 0.05, sc.y))
+		var lab := _floor_label(sid.trim_prefix("S_").replace("_", " "), Vector3(sc.x, 0.05, sc.y))
 		root.add_child(lab)
 		labels.append(lab)
 	# murs extérieurs, coupés aux issues
@@ -1510,43 +1802,78 @@ func _build_level(lv: Dictionary) -> void:
 			rails.append(cap)
 	# colonnes architecturales le long des galeries et atriums
 	_build_columns(walls, outline, holes, spaces, h)
-	# obstacles / vitrines architecturales / cloisons
+	# obstacles / vitrines architecturales / cloisons / landmarks spécifiques au monde
+	var ob_idx := 0
 	for ob in obstacles:
 		var poly := _pv2(ob.get("polygon", []))
 		if poly.size() < 3:
 			continue
+		var oid := _s(ob, "id", "O_%d" % ob_idx)
 		var oh := float(ob.get("height", 3.0))
 		var okind := _s(ob, "kind", "boutique").to_lower()
-		if okind in ["boutique", "shop", "vitrine", "kiosk", "food", "cafe", "booth"] and oh >= 1.8:
-			_build_glazed_storefront(walls, poly, oh, okind)
+		if _world_theme == "station_aubel" and (oid.contains("PORTIQUE") or okind in ["turnstile", "portique", "island", "barrier"]):
+			_build_turnstile_island(walls, poly, oh)
+		elif _world_theme == "conference_aubel" and oid.contains("SCENE"):
+			_build_conference_stage(walls, poly, oh)
+		elif _world_theme == "conference_aubel" and oid.contains("GRADINS"):
+			_build_auditorium_gradins(walls, poly, oh)
+		elif okind in ["boutique", "shop", "vitrine", "kiosk", "kiosque", "food", "cafe", "booth"] and oh >= 1.8:
+			_build_glazed_storefront(walls, poly, oh, okind, oid, ob_idx)
 		elif okind in ["turnstile", "portique", "island", "barrier"]:
 			_build_turnstile_island(walls, poly, oh)
 		elif okind in ["socle", "plinth", "display", "sculpture"]:
-			_build_display_plinth(walls, poly, oh)
+			_build_display_plinth(walls, poly, oh, _world_theme == "museum_aubel")
 		else:
-			var m: StandardMaterial3D = _material("plaster") if okind in ["partition", "wall", "mur"] else _material("wood") if okind in ["stage", "seating", "desk", "banc", "auditorium"] else _material("concrete")
+			var m: StandardMaterial3D
+			if _world_theme == "museum_aubel" and okind in ["partition", "wall", "mur"]:
+				m = _material("museum_charcoal")
+			elif okind in ["partition", "wall", "mur"]:
+				m = _material("plaster")
+			elif okind in ["stage", "seating", "desk", "banc", "auditorium"]:
+				m = _material("wood")
+			else:
+				m = _material("concrete")
 			walls.add_child(_prism(poly, oh, m, 0.0, true))
-			# liseré supérieur sombre pour la lisibilité architecturale
 			var cap_m := _material("mullion")
 			walls.add_child(_prism(poly, 0.07, cap_m, oh, false))
+			if _world_theme == "museum_aubel" and okind in ["partition", "wall", "mur"] and oh >= 2.0:
+				_mount_framed_artworks(walls, poly, oh, ob_idx)
+		ob_idx += 1
 	# issues : portiques lumineux + signalétique Kenney + badges
 	for ex in exits:
 		_build_exit(root, ex, lid, centroid, h)
 	_furnish(furn, lv, spaces, obstacles, exits, holes)
 
 
-func _build_glazed_storefront(parent: Node3D, poly: PackedVector2Array, oh: float, okind: String) -> void:
+func _build_glazed_storefront(parent: Node3D, poly: PackedVector2Array, oh: float, okind: String, oid: String = "", ob_idx: int = 0) -> void:
 	var plinth_h := minf(0.55, oh * 0.25)
-	var fascia_h := minf(0.28, oh * 0.12)
+	var fascia_h := minf(0.36, oh * 0.14)
 	var glass_h := maxf(oh - plinth_h - fascia_h, 0.4)
-	var plinth_mat := _material("wood") if okind in ["food", "cafe", "kiosk"] else _material("plinth_dark")
+	var plinth_mat := _material("wood") if okind in ["food", "cafe", "kiosk", "kiosque"] else _material("plinth_dark")
 	# 1) socle plein
 	parent.add_child(_prism(poly, plinth_h, plinth_mat, 0.0, true))
 	# 2) vitrage architectural translucide
 	parent.add_child(_prism(poly, glass_h, _material("storefront_glass"), plinth_h, false))
-	# 3) bandeau supérieur anthracite
-	parent.add_child(_prism(poly, fascia_h, _material("mullion"), plinth_h + glass_h, true))
-	# 4) meneaux structurels (angles + tous les ~2,6 m) + traverse horizontale
+	# 3) bandeau supérieur — couleurs boutiques vibrantes dans Mall Aubel !
+	var fascia_mat := _material("mullion")
+	var sign_col := Color("#0d9488")
+	if _world_theme == "mall_aubel":
+		var palette := [Color("#0d9488"), Color("#c2410c"), Color("#4338ca"), Color("#b45309")]
+		sign_col = palette[ob_idx % palette.size()]
+		var fm := StandardMaterial3D.new()
+		fm.albedo_color = sign_col
+		fm.roughness = 0.35
+		fm.metallic = 0.15
+		fascia_mat = fm
+	elif _world_theme == "station_aubel":
+		var sm := StandardMaterial3D.new()
+		sm.albedo_color = Color("#1d4ed8")
+		sm.roughness = 0.35
+		fascia_mat = sm
+	elif _world_theme == "museum_aubel":
+		fascia_mat = _material("museum_charcoal")
+	parent.add_child(_prism(poly, fascia_h, fascia_mat, plinth_h + glass_h, true))
+	# 4) meneaux structurels + traverse horizontale
 	var mullion_mat := _material("mullion")
 	var post_mesh := _box(Vector3(0.09, glass_h, 0.09))
 	for i in range(poly.size()):
@@ -1565,7 +1892,7 @@ func _build_glazed_storefront(parent: Node3D, poly: PackedVector2Array, oh: floa
 			parent.add_child(post)
 		var transom := _box_between(a, b, 0.06, 0.09, mullion_mat, plinth_h + glass_h * 0.68)
 		parent.add_child(transom)
-	# 5) lueur intérieure chaude discrète (vitrine éclairée)
+	# 5) lueur intérieure + enseigne lumineuse dans Mall Aubel
 	var bb := _bbox(poly)
 	if bb.size.x > 1.2 and bb.size.y > 1.2:
 		var c := bb.get_center()
@@ -1575,18 +1902,299 @@ func _build_glazed_storefront(parent: Node3D, poly: PackedVector2Array, oh: floa
 		core.position = Vector3(c.x, plinth_h + glass_h * 0.45, c.y)
 		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(core)
+		if _world_theme == "mall_aubel":
+			var glow_strip := _emissive(sign_col.lightened(0.35), 1.35)
+			var bar := MeshInstance3D.new()
+			bar.mesh = _box(Vector3(maxf(bb.size.x - 0.4, 0.8), 0.10, maxf(bb.size.y - 0.4, 0.8)))
+			bar.material_override = glow_strip
+			bar.position = Vector3(c.x, plinth_h + glass_h + fascia_h + 0.05, c.y)
+			bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(bar)
+			var names := ["MODE", "LIBRAIRIE", "CAFÉ AUBEL", "OPTIC", "DESIGN", "TECH"]
+			var tag := Label3D.new()
+			tag.text = names[ob_idx % names.size()] if oid.contains("BOUTIQUE") else oid.trim_prefix("O_").replace("_", " ")
+			tag.font_size = 44
+			tag.pixel_size = 0.0085
+			tag.modulate = Color("#ffffff")
+			tag.outline_size = 10
+			tag.outline_modulate = sign_col.darkened(0.5)
+			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			tag.position = Vector3(c.x, oh + 0.35, c.y)
+			parent.add_child(tag)
+		elif _world_theme == "museum_aubel" and okind == "vitrine":
+			var spot := OmniLight3D.new()
+			spot.light_color = Color(1.0, 0.90, 0.70)
+			spot.light_energy = 1.4
+			spot.omni_range = 6.5
+			spot.position = Vector3(c.x, oh + 0.7, c.y)
+			parent.add_child(spot)
 
 
 func _build_turnstile_island(parent: Node3D, poly: PackedVector2Array, oh: float) -> void:
-	var h := clampf(oh, 0.85, 1.4)
-	parent.add_child(_prism(poly, h * 0.75, _material("steel"), 0.0, true))
-	parent.add_child(_prism(poly, h * 0.25, _material("storefront_glass"), h * 0.75, false))
+	var h := clampf(oh, 0.95, 1.35)
+	var bb := _bbox(poly)
+	var c := bb.get_center()
+	# Socle métallique brossé + barrières vitrées + voyants LED verts/ambre
+	parent.add_child(_prism(poly, h * 0.72, _material("steel"), 0.0, true))
+	parent.add_child(_prism(poly, h * 0.22, _material("storefront_glass"), h * 0.72, false))
+	var led_green := _emissive(Color("#22c55e"), 2.0)
+	var led_amber := _emissive(Color("#f59e0b"), 2.0)
+	var long_x := bb.size.x >= bb.size.y
+	var count := maxi(2, int(round((bb.size.x if long_x else bb.size.y) / 1.1)))
+	for i in range(count):
+		var frac := (float(i) + 0.5) / float(count) - 0.5
+		var pos := Vector3(c.x + (frac * bb.size.x * 0.8 if long_x else 0.0), h + 0.06, c.y + (0.0 if long_x else frac * bb.size.y * 0.8))
+		var post := _part(parent, _box(Vector3(0.18, 0.14, 0.18)), _material("mullion"), pos)
+		post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var led := _part(parent, _box(Vector3(0.14, 0.07, 0.14)), led_green if i % 2 == 0 else led_amber, pos + Vector3(0, 0.09, 0))
+		led.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _build_display_plinth(parent: Node3D, poly: PackedVector2Array, oh: float) -> void:
+func _build_display_plinth(parent: Node3D, poly: PackedVector2Array, oh: float, with_accent: bool = false) -> void:
 	var h := clampf(oh, 0.6, 2.2)
-	parent.add_child(_prism(poly, 0.12, _material("mullion"), 0.0, true))
-	parent.add_child(_prism(poly, maxf(h - 0.12, 0.4), _material("white"), 0.12, true))
+	parent.add_child(_prism(poly, 0.14, _material("mullion"), 0.0, true))
+	parent.add_child(_prism(poly, maxf(h - 0.14, 0.4), _material("white"), 0.14, true))
+	if with_accent:
+		var bb := _bbox(poly)
+		var c := bb.get_center()
+		# Sculpture abstraite en bronze doré + éclairage focalisé musée
+		var brass := StandardMaterial3D.new()
+		brass.albedo_color = Color("#c89b3c")
+		brass.metallic = 0.82
+		brass.roughness = 0.24
+		var sc := CylinderMesh.new()
+		sc.top_radius = 0.24
+		sc.bottom_radius = 0.42
+		sc.height = 0.95
+		sc.radial_segments = 16
+		_part(parent, sc, brass, Vector3(c.x, h + 0.48, c.y))
+		var glass_case := _part(parent, _box(Vector3(minf(bb.size.x * 0.65, 2.4), 1.25, minf(bb.size.y * 0.65, 2.4))), _material("storefront_glass"), Vector3(c.x, h + 0.63, c.y))
+		glass_case.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var spot := OmniLight3D.new()
+		spot.light_color = Color(1.0, 0.88, 0.66)
+		spot.light_energy = 1.65
+		spot.omni_range = 7.5
+		spot.position = Vector3(c.x, h + 2.2, c.y)
+		parent.add_child(spot)
+
+
+func _mount_framed_artworks(parent: Node3D, poly: PackedVector2Array, oh: float, seed_idx: int) -> void:
+	var art_cols := [Color("#1d4ed8"), Color("#b45309"), Color("#991b1b"), Color("#047857"), Color("#4338ca")]
+	var frame_mat := StandardMaterial3D.new()
+	frame_mat.albedo_color = Color("#d4a44c")
+	frame_mat.metallic = 0.65
+	frame_mat.roughness = 0.32
+	for i in range(poly.size()):
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var l := a.distance_to(b)
+		if l < 2.2:
+			continue
+		var mid := (a + b) * 0.5
+		var dir := (b - a).normalized()
+		var nrm := Vector2(dir.y, -dir.x)
+		if Geometry2D.is_point_in_polygon(mid + nrm * 0.25, poly):
+			nrm = -nrm
+		var art_w := minf(l * 0.55, 2.2)
+		var art_h := minf(oh * 0.48, 1.35)
+		var y_mid := minf(1.55, oh * 0.58)
+		var pos := Vector3(mid.x + nrm.x * 0.08, y_mid, mid.y + nrm.y * 0.08)
+		var rot_y := atan2(-dir.y, dir.x)
+		var frame := _part(parent, _box(Vector3(art_w + 0.14, art_h + 0.14, 0.06)), frame_mat, pos)
+		frame.rotation.y = rot_y
+		var canvas_mat := StandardMaterial3D.new()
+		canvas_mat.albedo_color = art_cols[(seed_idx + i) % art_cols.size()]
+		canvas_mat.roughness = 0.65
+		var canvas := _part(parent, _box(Vector3(art_w, art_h, 0.08)), canvas_mat, pos)
+		canvas.rotation.y = rot_y
+
+
+func _build_auditorium_gradins(parent: Node3D, poly: PackedVector2Array, oh: float) -> void:
+	var bb := _bbox(poly)
+	var tiers := 3
+	var tier_w := bb.size.x / float(tiers)
+	var seat_mat := StandardMaterial3D.new()
+	seat_mat.albedo_color = Color("#4f46e5")
+	seat_mat.roughness = 0.72
+	var riser_mat := _material("auditorium_riser")
+	# Gradins étagés face à la scène (+X) : rangée arrière plus haute côté ouest (-X)
+	for t in range(tiers):
+		var frac := float(tiers - 1 - t) / float(tiers)
+		var step_h := clampf(oh * (0.45 + 0.55 * frac), 0.28, 1.25)
+		var cx := bb.position.x + (float(t) + 0.5) * tier_w
+		var riser := _part(parent, _box(Vector3(tier_w - 0.08, step_h, bb.size.y)), riser_mat, Vector3(cx, step_h * 0.5, bb.get_center().y))
+		riser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		# Rangée de fauteuils d'auditorium sur chaque gradin
+		var n_seats := maxi(3, int(floor(bb.size.y / 0.85)))
+		for s in range(n_seats):
+			var sz := bb.position.y + (float(s) + 0.5) * (bb.size.y / float(n_seats))
+			_part(parent, _box(Vector3(0.46, 0.14, 0.56)), seat_mat, Vector3(cx + 0.08, step_h + 0.22, sz))
+			_part(parent, _box(Vector3(0.12, 0.52, 0.56)), seat_mat, Vector3(cx - 0.14, step_h + 0.44, sz))
+
+
+func _build_conference_stage(parent: Node3D, poly: PackedVector2Array, oh: float) -> void:
+	var bb := _bbox(poly)
+	var c := bb.get_center()
+	var sh := clampf(oh, 0.8, 1.3)
+	# Plateau de scène bois sombre + liseré LED frontal
+	parent.add_child(_prism(poly, sh, _material("stage_wood"), 0.0, true))
+	var edge_led := _emissive(Color("#6366f1"), 1.6)
+	_part(parent, _box(Vector3(0.08, 0.10, bb.size.y)), edge_led, Vector3(bb.position.x + 0.04, sh - 0.08, c.y))
+	# Pupitre conférencier
+	_part(parent, _box(Vector3(0.65, 1.15, 0.9)), _material("mullion"), Vector3(bb.position.x + 1.0, sh + 0.58, c.y))
+	# Grand écran de projection lumineux « MARÉE · CONFÉRENCE »
+	var screen_w := maxf(bb.size.y * 0.84, 5.5)
+	var screen_h := 3.1
+	var sx := bb.end.x - 0.35
+	var sy := sh + screen_h * 0.5 + 0.45
+	_part(parent, _box(Vector3(0.18, screen_h + 0.28, screen_w + 0.28)), _material("mullion"), Vector3(sx + 0.05, sy, c.y))
+	var screen_mat := _emissive(Color("#1e3a8a"), 1.15)
+	screen_mat.albedo_color = Color("#1e40af")
+	var scr := _part(parent, _box(Vector3(0.08, screen_h, screen_w)), screen_mat, Vector3(sx - 0.05, sy, c.y))
+	scr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var title := Label3D.new()
+	title.text = "MARÉE · CONFÉRENCE"
+	title.font_size = 76
+	title.pixel_size = 0.011
+	title.modulate = Color("#e0e7ff")
+	title.outline_size = 14
+	title.outline_modulate = Color("#0f172a")
+	title.position = Vector3(sx - 0.14, sy + 0.25, c.y)
+	title.rotation_degrees = Vector3(0, -90, 0)
+	parent.add_child(title)
+	var sub := Label3D.new()
+	sub.text = "AUDITORIUM AUBEL · SESSION PRINCIPALE"
+	sub.font_size = 38
+	sub.pixel_size = 0.009
+	sub.modulate = Color("#93c5fd")
+	sub.position = Vector3(sx - 0.14, sy - 0.55, c.y)
+	sub.rotation_degrees = Vector3(0, -90, 0)
+	parent.add_child(sub)
+	# Projecteurs chauds de scène
+	for dz in [-bb.size.y * 0.28, bb.size.y * 0.28]:
+		var spot := OmniLight3D.new()
+		spot.light_color = Color(1.0, 0.90, 0.72)
+		spot.light_energy = 2.1
+		spot.omni_range = 12.0
+		spot.position = Vector3(c.x - 1.2, sh + 3.4, c.y + dz)
+		parent.add_child(spot)
+
+
+func _build_world_landmarks(world_id: String, levels: Array) -> void:
+	if levels.is_empty():
+		return
+	var lm := Node3D.new()
+	lm.name = "WorldLandmarks"
+	_world_root.add_child(lm)
+	var lv0: Dictionary = levels[0]
+	var spaces: Array = lv0.get("spaces", [])
+	var c := _bounds.get_center()
+	match world_id:
+		"mall_aubel":
+			# Verrière / puits de lumière ensoleillé au-dessus de l'atrium central
+			var sky_c := Vector3(25.0, 0.02, 16.0)
+			if not _bounds.has_point(Vector2(sky_c.x, sky_c.z)):
+				sky_c = Vector3(c.x, 0.02, c.y)
+			var sun_glow := _emissive(Color("#fef3c7"), 0.75)
+			sun_glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			sun_glow.albedo_color = Color(1.0, 0.96, 0.82, 0.24)
+			var patch := _part(lm, _box(Vector3(10.0, 0.02, 8.0)), sun_glow, sky_c)
+			patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var atrium_light := OmniLight3D.new()
+			atrium_light.light_color = Color(1.0, 0.96, 0.86)
+			atrium_light.light_energy = 1.4
+			atrium_light.omni_range = 18.0
+			atrium_light.position = Vector3(sky_c.x, 6.2, sky_c.z)
+			lm.add_child(atrium_light)
+		"museum_aubel":
+			# Médaillon & anneau laiton incrusté au sol dans la rotonde + tableaux sur murs
+			for sp in spaces:
+				var sid := _s(sp, "id")
+				var poly := _pv2(sp.get("polygon", []))
+				if poly.size() < 3:
+					continue
+				var sbb := _bbox(poly)
+				var sc := sbb.get_center()
+				if sid.contains("ROTONDE") or _s(sp, "kind") == "rotonde":
+					var gold_mat := StandardMaterial3D.new()
+					gold_mat.albedo_color = Color("#d4a44c")
+					gold_mat.metallic = 0.78
+					gold_mat.roughness = 0.28
+					var ring := TorusMesh.new()
+					ring.inner_radius = 3.8
+					ring.outer_radius = 4.15
+					ring.rings = 48
+					var rmi := _part(lm, ring, gold_mat, Vector3(sc.x, 0.025, sc.y))
+					rmi.scale = Vector3(1.0, 0.08, 1.0)
+					rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					var inner_ring := TorusMesh.new()
+					inner_ring.inner_radius = 1.65
+					inner_ring.outer_radius = 1.85
+					inner_ring.rings = 36
+					var irmi := _part(lm, inner_ring, gold_mat, Vector3(sc.x, 0.028, sc.y))
+					irmi.scale = Vector3(1.0, 0.08, 1.0)
+					irmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					var med := CylinderMesh.new()
+					med.top_radius = 1.65
+					med.bottom_radius = 1.65
+					med.height = 0.02
+					med.radial_segments = 36
+					var mmi := _part(lm, med, _material("museum_basalt"), Vector3(sc.x, 0.015, sc.y))
+					mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"station_aubel":
+			# Bandes jaunes de sécurité (#eab308) + bandes podotactiles sombres le long des quais Nord & Sud
+			var yellow_mat := _emissive(Color("#eab308"), 0.35)
+			yellow_mat.roughness = 0.55
+			var tactile_mat := _material("dark")
+			for sp in spaces:
+				var sid := _s(sp, "id")
+				if not sid.contains("QUAI"):
+					continue
+				var sbb := _bbox(_pv2(sp.get("polygon", [])))
+				if sbb.size == Vector2.ZERO:
+					continue
+				var sx := sbb.get_center().x
+				var sw := maxf(sbb.size.x - 0.6, 2.0)
+				# Bordure centrale (entre quai Sud et quai Nord) + bordure extérieure
+				var edge_y := sbb.end.y - 0.55 if sid.contains("SUD") else sbb.position.y + 0.55
+				var outer_y := sbb.position.y + 0.55 if sid.contains("SUD") else sbb.end.y - 0.55
+				for ey in [edge_y, outer_y]:
+					var ystrip := _part(lm, _box(Vector3(sw, 0.025, 0.48)), yellow_mat, Vector3(sx, 0.015, ey))
+					ystrip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					var tstrip := _part(lm, _box(Vector3(sw, 0.022, 0.28)), tactile_mat, Vector3(sx, 0.013, ey + (0.42 if ey == outer_y and sid.contains("SUD") else -0.42 if ey == edge_y and sid.contains("SUD") else 0.42 if ey == edge_y else -0.42)))
+					tstrip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			# Panneau lumineux suspendu Métro « M1 · LIGNE AUBEL · QUAI NORD / SUD »
+			var board_pos := Vector3(26.0, 3.85, 13.0)
+			if not _bounds.has_point(Vector2(board_pos.x, board_pos.z)):
+				board_pos = Vector3(c.x, 3.85, c.y)
+			var housing := _part(lm, _box(Vector3(0.45, 0.92, 9.2)), _material("mullion"), board_pos)
+			housing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var blue_band := _emissive(Color("#1d4ed8"), 1.2)
+			var bbar := _part(lm, _box(Vector3(0.49, 0.22, 9.0)), blue_band, board_pos + Vector3(0, 0.34, 0))
+			bbar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var m1_badge := _emissive(Color("#eab308"), 1.3)
+			var b1 := _part(lm, _box(Vector3(0.51, 0.46, 0.95)), m1_badge, board_pos + Vector3(0, -0.05, -3.7))
+			b1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for side in [-1.0, 1.0]:
+				var sl := Label3D.new()
+				sl.text = "M1 · LIGNE AUBEL · QUAI NORD / SUD"
+				sl.font_size = 54
+				sl.pixel_size = 0.0085
+				sl.modulate = Color("#f8fafc")
+				sl.outline_size = 10
+				sl.outline_modulate = Color("#0f172a")
+				sl.position = board_pos + Vector3(0.26 * side, -0.05, 0.25)
+				sl.rotation_degrees = Vector3(0, 90 if side > 0 else -90, 0)
+				lm.add_child(sl)
+		"conference_aubel":
+			# Arche vitrée d'entrée entre Foyer et Auditorium
+			var arch_x := 16.0
+			if _bounds.has_point(Vector2(arch_x, 11.0)):
+				var glow := _emissive(Color("#6366f1"), 1.1)
+				var header := _part(lm, _box(Vector3(0.24, 0.32, 6.2)), _material("mullion"), Vector3(arch_x, 3.3, 11.0))
+				header.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var strip := _part(lm, _box(Vector3(0.28, 0.09, 6.0)), glow, Vector3(arch_x, 3.12, 11.0))
+				strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_columns(parent: Node3D, outline: PackedVector2Array, holes: Array, _spaces: Array, h: float) -> void:
@@ -1953,16 +2561,26 @@ func _wall_with_gaps(parent: Node3D, a: Vector2, b: Vector2, exits: Array, h: fl
 			gaps.append([minf(t0, t1), maxf(t0, t1)])
 	gaps.sort_custom(func(x, y): return x[0] < y[0])
 	var cur := 0.0
-	var wm := _material("plaster")
+	var wm := _material("station_tile_white") if _world_theme == "station_aubel" else _material("museum_wall") if _world_theme == "museum_aubel" else _material("plaster")
+	var metro_blue := _material("station_metro_blue") if _world_theme == "station_aubel" else null
 	for g in gaps:
-		if g[0] - cur > 0.05:
-			parent.add_child(_box_between(a + dir * cur, a + dir * g[0], h, WALL_T, wm, 0.0))
+		var g0 := float(g[0])
+		var g1 := float(g[1])
+		if g0 - cur > 0.05:
+			var p0: Vector2 = a + dir * cur
+			var p1: Vector2 = a + dir * g0
+			parent.add_child(_box_between(p0, p1, h, WALL_T, wm, 0.0))
+			if metro_blue != null:
+				parent.add_child(_box_between(p0, p1, 0.55, WALL_T + 0.05, metro_blue, 1.85))
 		# linteau au-dessus de l'ouverture
 		if h > 3.0:
-			parent.add_child(_box_between(a + dir * g[0], a + dir * g[1], h - 3.0, WALL_T, wm, 3.0))
-		cur = maxf(cur, g[1])
+			parent.add_child(_box_between(a + dir * g0, a + dir * g1, h - 3.0, WALL_T, wm, 3.0))
+		cur = maxf(cur, g1)
 	if l - cur > 0.05:
-		parent.add_child(_box_between(a + dir * cur, b, h, WALL_T, wm, 0.0))
+		var p0: Vector2 = a + dir * cur
+		parent.add_child(_box_between(p0, b, h, WALL_T, wm, 0.0))
+		if metro_blue != null:
+			parent.add_child(_box_between(p0, b, 0.55, WALL_T + 0.05, metro_blue, 1.85))
 
 
 # --- issues -----------------------------------------------------------
@@ -2215,7 +2833,7 @@ func _load_tex(path: String) -> Texture2D:
 
 
 func _pbr(name: String, scale: float, triplanar: bool, tint: Color = Color.WHITE) -> StandardMaterial3D:
-	var key := "pbr:%s:%s:%s" % [name, scale, triplanar]
+	var key := "pbr:%s:%s:%s:%s" % [name, scale, triplanar, tint.to_html(true)]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
 	var m := StandardMaterial3D.new()
@@ -2255,6 +2873,32 @@ func _pbr(name: String, scale: float, triplanar: bool, tint: Color = Color.WHITE
 	return m
 
 
+func _floor_material_for_space(sid: String, kind: String) -> StandardMaterial3D:
+	match _world_theme:
+		"mall_aubel":
+			if kind in ["hall", "atrium"]:
+				return _pbr("marble_01", 1.0, false, Color(1.0, 0.97, 0.92))
+			if kind in ["passage", "food"]:
+				return _pbr("interior_tiles", 1.0, false, Color(0.98, 0.95, 0.88))
+		"museum_aubel":
+			if sid.contains("ENTREE") or kind == "hall":
+				return _pbr("concrete_floor_01", 1.0, false, Color("#2a303c"))
+			return _pbr("herringbone_parquet", 1.0, false, Color(0.92, 0.78, 0.58))
+		"station_aubel":
+			if sid.contains("QUAI"):
+				return _pbr("concrete_floor_01", 1.0, false, Color(0.68, 0.72, 0.78))
+			if sid.contains("PORTIQUES"):
+				return _pbr("interior_tiles", 1.0, false, Color(0.76, 0.82, 0.88))
+			return _pbr("concrete_floor_01", 1.0, false, Color(0.78, 0.81, 0.85))
+		"conference_aubel":
+			if sid.contains("AUDITORIUM"):
+				return _pbr("Carpet016", 1.0, false, Color("#1e2d45"))
+			if sid.contains("FOYER") or kind == "entree":
+				return _pbr("marble_01", 1.0, false, Color(0.95, 0.97, 1.0))
+			return _pbr("interior_tiles", 1.0, false, Color(0.84, 0.86, 0.92))
+	return _floor_material(kind)
+
+
 func _floor_material(kind: String) -> StandardMaterial3D:
 	var tex: String = KIND_TEX.get(kind, "")
 	if tex.is_empty():
@@ -2275,6 +2919,29 @@ func _material(key: String) -> StandardMaterial3D:
 	match key:
 		"plaster":
 			m = _pbr("white_plaster_02", 0.3, true, Color("#f4f1ea"))
+		"museum_wall":
+			m = _pbr("white_plaster_02", 0.3, true, Color("#d7d4cc"))
+		"museum_charcoal":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#2c333f")
+			m.roughness = 0.72
+		"museum_basalt":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#232934")
+			m.roughness = 0.55
+		"station_tile_white":
+			m = _pbr("interior_tiles", 0.45, true, Color("#eef3f8"))
+		"station_metro_blue":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#1d4ed8")
+			m.roughness = 0.32
+			m.metallic = 0.12
+		"auditorium_riser":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#1b2538")
+			m.roughness = 0.78
+		"stage_wood":
+			m = _pbr("wooden_panels", 0.35, true, Color("#5c4033"))
 		"wood":
 			m = _pbr("wooden_panels", 0.3, true, Color("#d4c0a4"))
 		"concrete":
@@ -3273,74 +3940,193 @@ func _build_hud() -> void:
 	_lobby_btn.add_theme_stylebox_override("normal", _style(Color(0.08, 0.26, 0.34, 0.95), CYAN, 7.0))
 	_lobby_btn.pressed.connect(func(): set_lobby_visible(_lobby == null or not _lobby.visible))
 	row.add_child(_lobby_btn)
-	_drawer_toggle = _button("▸ Crise")
+	_drawer_toggle = _button("⚡ Crise")
 	_drawer_toggle.pressed.connect(_toggle_drawer)
 	row.add_child(_drawer_toggle)
+	_help_btn = _button("? Aide", true)
+	_help_btn.pressed.connect(_toggle_help)
+	row.add_child(_help_btn)
 
-	# --- micro-bandeau KPI discret en bas à gauche -------------------------
+	# --- bandeau KPI clair en langage naturel (bas-gauche) ----------------
 	var kpi := _panel(false)
 	kpi.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	kpi.offset_left = 12
-	kpi.offset_right = 540
-	kpi.offset_top = -50
+	kpi.offset_right = 382
+	kpi.offset_top = -54
 	kpi.offset_bottom = -10
 	root.add_child(kpi)
 	var krow := HBoxContainer.new()
 	krow.add_theme_constant_override("separation", 10)
 	kpi.add_child(krow)
-	for def in [["I1", "I1 Cons."], ["I2", "I2 Entr."], ["I3", "I3 Évac."],
-			["I5", "I5 Dens."], ["I6", "I6 Écart"], ["I7", "I7 Délai"]]:
+	for def in [
+		["I3", "Évacués", "I3 — Part de la foule ayant atteint une sortie"],
+		["I5", "Densité", "I5 — Densité maximale de foule (personnes par m²)"],
+		["I1", "Accord foule", "I1 — Consensus de la foule sur le choix des sorties"],
+		["I6", "Erreur sortie", "I6 — Part des agents visant une sortie déjà fermée"],
+	]:
 		var cell := VBoxContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.add_theme_constant_override("separation", 0)
-		cell.add_child(_label(def[1], 9, DIM))
+		cell.mouse_filter = Control.MOUSE_FILTER_PASS
+		cell.tooltip_text = def[2]
+		var kl := _label(def[1], 10, DIM)
+		kl.tooltip_text = def[2]
+		cell.add_child(kl)
 		var v := _label("—", 13, INK)
+		v.tooltip_text = def[2]
 		cell.add_child(v)
 		_kpi_vals[def[0]] = v
 		krow.add_child(cell)
 
+	# --- dock flottant Lecture & Sessions (bas-centre) --------------------
+	_playback_dock = _panel(false)
+	_playback_dock.name = "PlaybackDock"
+	_playback_dock.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_playback_dock.offset_left = -265
+	_playback_dock.offset_right = 265
+	_playback_dock.offset_top = -54
+	_playback_dock.offset_bottom = -10
+	root.add_child(_playback_dock)
+	var prow := HBoxContainer.new()
+	prow.add_theme_constant_override("separation", 5)
+	_playback_dock.add_child(prow)
+	_restart_btn = _button("↺ Recommencer")
+	_restart_btn.tooltip_text = "Redémarrer la simulation depuis t 0"
+	_restart_btn.pressed.connect(restart_simulation)
+	prow.add_child(_restart_btn)
+	_pause_btn = _button("⏸ Pause", true)
+	_pause_btn.tooltip_text = "Mettre en pause ou reprendre (Espace)"
+	_pause_btn.pressed.connect(toggle_pause)
+	prow.add_child(_pause_btn)
+	_speed_btns.clear()
+	for sdef in [[0.5, "0.5×"], [1.0, "1×"], [2.0, "2×"]]:
+		var sb := _button(str(sdef[1]), true)
+		sb.tooltip_text = "Vitesse de simulation %s" % str(sdef[1])
+		sb.pressed.connect(set_sim_speed.bind(float(sdef[0])))
+		prow.add_child(sb)
+		_speed_btns[float(sdef[0])] = sb
+	_dock_tick_lbl = _label("t 0 · 0:00", 11, Color("#a5f3fc"))
+	prow.add_child(_dock_tick_lbl)
+	_save_btn = _button("💾 Sauvegarder")
+	_save_btn.tooltip_text = "Enregistrer cette session pour la rejouer plus tard"
+	_save_btn.pressed.connect(save_current_session)
+	prow.add_child(_save_btn)
+	_sessions_btn = _button("📂 Sessions")
+	_sessions_btn.tooltip_text = "Ouvrir la bibliothèque des sessions sauvegardées"
+	_sessions_btn.pressed.connect(open_sessions_modal)
+	prow.add_child(_sessions_btn)
+
+	# --- boussole 3D / Reset vue + micro-aide caméra (bas-droite) ---------
+	var compass_panel := _panel(false)
+	compass_panel.name = "CompassWidget"
+	compass_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	compass_panel.offset_left = -332
+	compass_panel.offset_right = -12
+	compass_panel.offset_top = -64
+	compass_panel.offset_bottom = -10
+	root.add_child(compass_panel)
+	var cbox := VBoxContainer.new()
+	cbox.add_theme_constant_override("separation", 2)
+	compass_panel.add_child(cbox)
+	var ctop := HBoxContainer.new()
+	ctop.alignment = BoxContainer.ALIGNMENT_END
+	cbox.add_child(ctop)
+	_compass_btn = _button("🧭 N · Reset")
+	_compass_btn.tooltip_text = "Recentrer la vue d'ensemble (Home)"
+	_compass_btn.pressed.connect(reset_camera_view)
+	ctop.add_child(_compass_btn)
+	var chint := _label("Glisser: Déplacer · Clic droit: Orbite 360° · Molette: Zoom", 10, DIM)
+	chint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	cbox.add_child(chint)
+
+	# --- popover ? Aide (replié par défaut) -------------------------------
+	_help_panel = _panel()
+	_help_panel.name = "HelpPopover"
+	_help_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_help_panel.offset_left = -410
+	_help_panel.offset_right = -12
+	_help_panel.offset_top = 60
+	_help_panel.offset_bottom = 285
+	_help_panel.visible = false
+	root.add_child(_help_panel)
+	var hbox := VBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 6)
+	_help_panel.add_child(hbox)
+	var htop := HBoxContainer.new()
+	hbox.add_child(htop)
+	var ht := _label("Guide rapide — Contrôles 3D", 14, CYAN)
+	ht.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	htop.add_child(ht)
+	var hclose := _button("✕")
+	hclose.pressed.connect(func(): _toggle_help(false))
+	htop.add_child(hclose)
+	for tip in [
+		"• Glisser gauche : Déplacer la caméra (comme Google Maps)",
+		"• Clic droit + glisser (ou Ctrl + glisser) : Orbite libre 360° (même en suivi !)",
+		"• Molette : Zoom avant / arrière",
+		"• Clic sur un personnage : Ouvrir sa fiche · Touche F pour le suivre",
+		"• ⚡ Crise : Déclencher une fumée, fermer une sortie ou diffuser une annonce",
+		"• ↺ / ⏸ / 💾 : Recommencer, Pause (Espace), Vitesse, Sauvegarder & Rejouer",
+	]:
+		var tl := _label(tip, 11, INK)
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hbox.add_child(tl)
+
 	# --- tiroir directeur de crise (REPLIÉ par défaut) ---------------------
 	_drawer = _panel()
 	_drawer.position = Vector2(12, 60)
-	_drawer.custom_minimum_size = Vector2(300, 0)
+	_drawer.custom_minimum_size = Vector2(316, 0)
 	_drawer.visible = false
 	root.add_child(_drawer)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	_drawer.add_child(box)
-	box.add_child(_label("DIRECTEUR DE CRISE · ANNONCE (PA)", 10, CYAN))
+	box.add_child(_label("DIRECTEUR DE CRISE", 12, CYAN))
+	box.add_child(_label("1. Fumée / Incendie", 11, WARN))
+	var smoke := _button("🔥 Fumée ici (cliquez le sol)")
+	smoke.pressed.connect(_inject_smoke)
+	box.add_child(smoke)
+	_inject_buttons.append(smoke)
+	box.add_child(_label("2. Fermer une sortie", 11, WARN))
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 6)
+	box.add_child(r2)
+	_exit_pick = _dropdown(96)
+	r2.add_child(_exit_pick)
+	var close := _button("🚫 Fermer la sortie")
+	close.pressed.connect(_inject_exit_closed)
+	r2.add_child(close)
+	_inject_buttons.append(close)
+	box.add_child(_label("3. Annonce micro", 11, WARN))
 	_announce_edit = LineEdit.new()
-	_announce_edit.text = "Évacuation immédiate, sortie B"
+	_announce_edit.text = "Évacuez par la sortie B"
 	_announce_edit.add_theme_font_size_override("font_size", 12)
 	_announce_edit.add_theme_stylebox_override("normal", _style(Color(0.04, 0.06, 0.1, 0.95), SLATE, 6.0))
 	_announce_edit.add_theme_stylebox_override("focus", _style(Color(0.04, 0.06, 0.1, 0.95), CYAN, 6.0))
 	box.add_child(_announce_edit)
+	for preset in [
+		"Évacuez par la sortie B",
+		"Sortie A bloquée — contournez",
+		"Fausse alerte — restez calmes",
+	]:
+		var pb := _button("📢 " + preset)
+		pb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		pb.pressed.connect(func():
+			_announce_edit.text = preset
+			_inject_announcement())
+		box.add_child(pb)
+		_inject_buttons.append(pb)
 	var send := _button("Envoyer l'annonce")
 	send.pressed.connect(_inject_announcement)
 	box.add_child(send)
 	_inject_buttons.append(send)
-	box.add_child(_label("FERMER UNE ISSUE", 10, DIM))
-	var r2 := HBoxContainer.new()
-	r2.add_theme_constant_override("separation", 6)
-	box.add_child(r2)
-	_exit_pick = _dropdown(90)
-	r2.add_child(_exit_pick)
-	var close := _button("Fermer")
-	close.pressed.connect(_inject_exit_closed)
-	r2.add_child(close)
-	_inject_buttons.append(close)
-	box.add_child(_label("DANGER", 10, DIM))
-	var smoke := _button("Fumée ici")
-	smoke.pressed.connect(_inject_smoke)
-	box.add_child(smoke)
-	_inject_buttons.append(smoke)
 	_hint = _label("connexion…", 11, DIM)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hint.custom_minimum_size = Vector2(280, 0)
+	_hint.custom_minimum_size = Vector2(292, 0)
 	box.add_child(_hint)
 	_notes_lbl = _label("", 11, WARN)
 	_notes_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_notes_lbl.custom_minimum_size = Vector2(280, 0)
+	_notes_lbl.custom_minimum_size = Vector2(292, 0)
 	box.add_child(_notes_lbl)
 
 	# --- dossier de l'agent (uniquement si sélectionné) --------------------
@@ -3349,7 +4135,7 @@ func _build_hud() -> void:
 	_dossier_panel.offset_left = -352
 	_dossier_panel.offset_right = -12
 	_dossier_panel.offset_top = 60
-	_dossier_panel.offset_bottom = -12
+	_dossier_panel.offset_bottom = -74
 	_dossier_panel.visible = false
 	root.add_child(_dossier_panel)
 	var dbox := VBoxContainer.new()
@@ -3391,11 +4177,118 @@ func _build_hud() -> void:
 	_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner.add_child(_banner_lbl)
 
+	# --- toast de confirmation (sauvegarde / actions) ----------------------
+	_toast_panel = _panel(false)
+	_toast_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_toast_panel.offset_left = -210
+	_toast_panel.offset_right = 210
+	_toast_panel.offset_top = -98
+	_toast_panel.offset_bottom = -62
+	_toast_panel.add_theme_stylebox_override("panel", _style(Color(0.04, 0.22, 0.14, 0.94), GREEN, 8.0))
+	_toast_panel.modulate.a = 0.0
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_toast_panel)
+	_toast_lbl = _label("", 12, Color("#bbf7d0"))
+	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_panel.add_child(_toast_lbl)
+
+	# --- modal Sessions sauvegardées & Rejeu -------------------------------
+	_build_sessions_modal(root)
+
 	# --- lobby des 4 mondes & scénarios ------------------------------------
 	_build_lobby(root)
 	_refresh_world_picker()
 	_refresh_lobby()
+	_refresh_sessions_ui()
+	_sync_playback_ui()
 	_apply_live_state()
+
+
+func _build_sessions_modal(root: Control) -> void:
+	var backdrop := ColorRect.new()
+	backdrop.name = "SessionsModal"
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.03, 0.05, 0.09, 0.56)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	backdrop.visible = false
+	root.add_child(backdrop)
+	_sessions_modal = backdrop
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.add_child(center)
+	var modal := _panel()
+	modal.custom_minimum_size = Vector2(680, 400)
+	modal.add_theme_stylebox_override("panel", _style(Color(0.045, 0.072, 0.118, 0.96), CYAN, 14.0))
+	center.add_child(modal)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	modal.add_child(vbox)
+	var hrow := HBoxContainer.new()
+	vbox.add_child(hrow)
+	var title := _label("📂 Sessions sauvegardées & Rejeu", 16, CYAN)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hrow.add_child(title)
+	var close_btn := _button("✕ Fermer")
+	close_btn.pressed.connect(func(): _sessions_modal.visible = false)
+	hrow.add_child(close_btn)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(scroll)
+	_sessions_list_box = VBoxContainer.new()
+	_sessions_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sessions_list_box.add_theme_constant_override("separation", 8)
+	scroll.add_child(_sessions_list_box)
+
+
+func _populate_sessions_container(container: VBoxContainer) -> void:
+	if container == null:
+		return
+	for c in container.get_children():
+		container.remove_child(c)
+		c.queue_free()
+	if _saved_sessions.is_empty():
+		var empty := _label("Aucune session sauvegardée. Cliquez « 💾 Sauvegarder » pendant une simulation pour l'enregistrer.", 12, DIM)
+		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		container.add_child(empty)
+		return
+	for s in _saved_sessions:
+		if typeof(s) != TYPE_DICTIONARY:
+			continue
+		var sd: Dictionary = s
+		var sid := _s(sd, "id")
+		var wid := _s(sd, "world_id", "—")
+		var meta: Dictionary = WORLD_META.get(wid, {})
+		var wtitle := _s(meta, "title", wid)
+		var pol := _s(sd, "policy", "rules")
+		var evac := int(sd.get("evacuated", 0))
+		var tot := int(sd.get("total_agents", 0))
+		var dt := _s(sd, "saved_at", "—")
+		var row_panel := PanelContainer.new()
+		row_panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.12, 0.18, 0.92), SLATE, 8.0))
+		container.add_child(row_panel)
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		row_panel.add_child(r)
+		var col := VBoxContainer.new()
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		col.add_theme_constant_override("separation", 2)
+		var sname := _s(sd, "name", wtitle)
+		col.add_child(_label("%s  ·  %s" % [sname, wtitle], 13, INK))
+		col.add_child(_label("Politique: %s  ·  Évacués: %d/%d  ·  %s" % [pol, evac, tot, dt], 11, DIM))
+		r.add_child(col)
+		var rbtn := _button("▶ Rejouer")
+		rbtn.add_theme_stylebox_override("normal", _style(Color(0.07, 0.28, 0.34, 0.95), CYAN, 7.0))
+		rbtn.pressed.connect(replay_saved_session.bind(sid))
+		r.add_child(rbtn)
+
+
+func _refresh_sessions_ui() -> void:
+	_populate_sessions_container(_sessions_list_box)
+	_populate_sessions_container(_lobby_sessions_box)
+	if _sessions_btn != null:
+		_sessions_btn.text = "📂 Sessions (%d)" % _saved_sessions.size() if not _saved_sessions.is_empty() else "📂 Sessions"
+	if _lobby_tab_sessions != null:
+		_lobby_tab_sessions.text = "📂 Sessions sauvegardées (%d)" % _saved_sessions.size()
 
 
 func _build_lobby(root: Control) -> void:
@@ -3412,12 +4305,12 @@ func _build_lobby(root: Control) -> void:
 	backdrop.add_child(center)
 
 	var modal := _panel()
-	modal.custom_minimum_size = Vector2(880, 520)
+	modal.custom_minimum_size = Vector2(900, 560)
 	modal.add_theme_stylebox_override("panel", _style(Color(0.045, 0.072, 0.118, 0.94), CYAN, 16.0))
 	center.add_child(modal)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 10)
 	modal.add_child(vbox)
 
 	# en-tête du lobby
@@ -3427,8 +4320,8 @@ func _build_lobby(root: Control) -> void:
 	var hcol := VBoxContainer.new()
 	hcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hcol.add_theme_constant_override("separation", 2)
-	hcol.add_child(_label("MARÉE v3 — Observatoire Architectural Multi-Mondes", 19, CYAN))
-	hcol.add_child(_label("Choisissez un bâtiment, un niveau et une politique pour lancer la simulation en 3D.", 12, DIM))
+	hcol.add_child(_label("MARÉE v3 — Simulateur d'Évacuation 3D", 19, CYAN))
+	hcol.add_child(_label("Choisissez un lieu, lancez la simulation, puis cliquez un personnage ou déclenchez une crise.", 12, DIM))
 	hrow.add_child(hcol)
 	_lobby_status_lbl = _label("Mode Démo hors-ligne prêt", 12, Color("#a5f3fc"))
 	hrow.add_child(_lobby_status_lbl)
@@ -3436,13 +4329,39 @@ func _build_lobby(root: Control) -> void:
 	close_btn.pressed.connect(func(): set_lobby_visible(false))
 	hrow.add_child(close_btn)
 
-	# grille 2×2 des 4 cartes mondes
+	# onglets Lobby : Lieux (4) | Sessions sauvegardées
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	vbox.add_child(tabs)
+	_lobby_tab_worlds = _button("🏛 Lieux (4)", true)
+	_lobby_tab_worlds.set_pressed_no_signal(true)
+	_lobby_tab_worlds.pressed.connect(func(): _set_lobby_tab("worlds"))
+	tabs.add_child(_lobby_tab_worlds)
+	_lobby_tab_sessions = _button("📂 Sessions sauvegardées (0)", true)
+	_lobby_tab_sessions.pressed.connect(func(): _set_lobby_tab("sessions"))
+	tabs.add_child(_lobby_tab_sessions)
+
+	# onglet 1 : grille 2×2 des 4 cartes mondes
+	_lobby_worlds_wrap = VBoxContainer.new()
+	_lobby_worlds_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(_lobby_worlds_wrap)
 	_lobby_grid = GridContainer.new()
 	_lobby_grid.columns = 2
 	_lobby_grid.add_theme_constant_override("h_separation", 14)
 	_lobby_grid.add_theme_constant_override("v_separation", 14)
 	_lobby_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vbox.add_child(_lobby_grid)
+	_lobby_worlds_wrap.add_child(_lobby_grid)
+
+	# onglet 2 : sessions sauvegardées dans le Lobby
+	var lscroll := ScrollContainer.new()
+	lscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	lscroll.visible = false
+	vbox.add_child(lscroll)
+	_lobby_sessions_wrap = lscroll
+	_lobby_sessions_box = VBoxContainer.new()
+	_lobby_sessions_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lobby_sessions_box.add_theme_constant_override("separation", 8)
+	lscroll.add_child(_lobby_sessions_box)
 
 	# pied de page : sélecteur rapide (compatibilité WS switch_world)
 	var foot := HBoxContainer.new()
@@ -3463,7 +4382,23 @@ func _build_lobby(root: Control) -> void:
 	var fsp := Control.new()
 	fsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(fsp)
-	foot.add_child(_label("Raccourcis : 1/2/3 étages · F suivre · Échap libérer · Home vue globale", 11, DIM))
+	foot.add_child(_label("Glisser: Déplacer · Clic droit: Orbite 360° · F: Suivre", 11, DIM))
+
+
+func _set_lobby_tab(tab: String) -> void:
+	var show_sessions := (tab == "sessions")
+	if _lobby_worlds_wrap != null:
+		_lobby_worlds_wrap.visible = not show_sessions
+	if _lobby_sessions_wrap != null:
+		_lobby_sessions_wrap.visible = show_sessions
+	if _lobby_tab_worlds != null:
+		_lobby_tab_worlds.set_pressed_no_signal(not show_sessions)
+	if _lobby_tab_sessions != null:
+		_lobby_tab_sessions.set_pressed_no_signal(show_sessions)
+	if show_sessions:
+		_refresh_sessions_ui()
+		if not _demo and _live_or_open():
+			_send({"type": "list_sessions"}, true)
 
 
 func set_lobby_visible(vis: bool) -> void:
@@ -3548,6 +4483,12 @@ func _refresh_lobby() -> void:
 		var cb := VBoxContainer.new()
 		cb.add_theme_constant_override("separation", 6)
 		card.add_child(cb)
+		# Barre d'identité couleur distincte en haut de chaque carte monde
+		var color_bar := ColorRect.new()
+		color_bar.color = accent
+		color_bar.custom_minimum_size = Vector2(0, 5)
+		color_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cb.add_child(color_bar)
 		var top_r := HBoxContainer.new()
 		cb.add_child(top_r)
 		var tlbl := _label(title, 15, INK)
@@ -3564,7 +4505,8 @@ func _refresh_lobby() -> void:
 		var ex_arr: Array = w.get("exits", [])
 		var ex_str := " · ".join(ex_arr.map(func(x): return str(x))) if not ex_arr.is_empty() else "A · B · C"
 		var sp_n := int(w.get("spaces", 0))
-		var info_txt := "%s · %d zones · Issues %s · 60 agents" % [str(w.get("dims", "—")), sp_n, ex_str]
+		var ex_n := maxi(ex_arr.size(), 3)
+		var info_txt := "%d sorties (%s) · %s · %d zones" % [ex_n, ex_str, str(w.get("dims", "—")), sp_n]
 		cb.add_child(_label(info_txt, 11, Color("#cbd5e1")))
 		var ctrl_r := HBoxContainer.new()
 		ctrl_r.add_theme_constant_override("separation", 6)
@@ -3583,9 +4525,9 @@ func _refresh_lobby() -> void:
 		var spc := Control.new()
 		spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ctrl_r.add_child(spc)
-		var launch_lbl := "Lancer (Live)" if bool(w.get("live", false)) else "Lancer (Démo)"
-		var lbtn := _button(launch_lbl)
-		lbtn.add_theme_stylebox_override("normal", _style(Color(accent.r * 0.25, accent.g * 0.25, accent.b * 0.25, 0.95), accent, 7.0))
+		var lbtn := _button("Lancer →")
+		lbtn.add_theme_stylebox_override("normal", _style(Color(accent.r * 0.35, accent.g * 0.35, accent.b * 0.35, 0.96), accent, 8.0))
+		lbtn.add_theme_color_override("font_color", Color("#ffffff"))
 		lbtn.pressed.connect(_launch_from_lobby.bind(wid))
 		ctrl_r.add_child(lbtn)
 		_lobby_cards[wid] = {"level_opt": lv_opt, "policy_opt": pol_opt, "launch_btn": lbtn}
@@ -3612,7 +4554,16 @@ func _launch_from_lobby(wid: String) -> void:
 
 func _toggle_drawer() -> void:
 	_drawer.visible = not _drawer.visible
-	_drawer_toggle.text = "▾ Crise" if _drawer.visible else "▸ Crise"
+	_drawer_toggle.text = "▾ Crise" if _drawer.visible else "⚡ Crise"
+
+
+func _toggle_help(force: Variant = null) -> void:
+	if _help_panel == null:
+		return
+	var next_vis := not _help_panel.visible if force == null else bool(force)
+	_help_panel.visible = next_vis
+	if _help_btn != null:
+		_help_btn.set_pressed_no_signal(next_vis)
 
 
 func _on_world_picked(_i: int) -> void:
@@ -3728,26 +4679,52 @@ func _esc(t: String) -> String:
 
 
 func _update_hud(now: float) -> void:
-	_status_lbl.text = _status
+	_status_lbl.text = (_status + " · PAUSE") if _paused else _status
 	var alive := _actors.size() - _count_evacuated()
 	var tot := maxi(_total_agents, _actors.size())
 	var secs := int(_tick * 2)
-	_stats_lbl.text = "t %d · %d:%02d · évacués %d/%d" % [_tick, secs / 60, secs % 60, _evacuated, tot]
-	var fmt := {
-		"I1": "%.2f", "I2": "%.2f", "I3": "%.0f %%", "I5": "%.2f /m²", "I6": "%.2f", "I7": "%.0f s",
-	}
-	for k in _kpi_vals:
-		var lbl: Label = _kpi_vals[k]
-		if _ind.has(k):
-			var v: float = _ind[k]
-			if k == "I3" and v <= 1.0:
-				v *= 100.0
-			lbl.text = fmt[k] % v
-		elif k == "I3":
-			lbl.text = "%d" % _evacuated
+	var time_str := "t %d · %d:%02d" % [_tick, secs / 60, secs % 60]
+	_stats_lbl.text = "%s · évacués %d/%d" % [time_str, _evacuated, tot]
+	if _dock_tick_lbl != null:
+		_dock_tick_lbl.text = time_str
+	if _compass_btn != null:
+		_compass_btn.text = "🧭 %s · Reset" % _compass_cardinal(_yaw)
+	# KPI en langage naturel : Évacués (I3), Densité (I5), Accord foule (I1), Erreur sortie (I6)
+	if _kpi_vals.has("I3"):
+		var lbl_i3: Label = _kpi_vals["I3"]
+		if _ind.has("I3"):
+			var pct: float = float(_ind["I3"])
+			if pct <= 1.0:
+				pct *= 100.0
+			lbl_i3.text = "%d/%d (%.0f%%)" % [_evacuated, tot, pct]
 		else:
-			lbl.text = "—"
+			lbl_i3.text = "%d/%d" % [_evacuated, tot]
+	if _kpi_vals.has("I5"):
+		var lbl_i5: Label = _kpi_vals["I5"]
+		lbl_i5.text = "%.1f p/m²" % float(_ind["I5"]) if _ind.has("I5") else "—"
+	if _kpi_vals.has("I1"):
+		var lbl_i1: Label = _kpi_vals["I1"]
+		if _ind.has("I1"):
+			var c_val: float = float(_ind["I1"])
+			lbl_i1.text = "%.0f %%" % (c_val * 100.0 if c_val <= 1.0 else c_val)
+		else:
+			lbl_i1.text = "—"
+	if _kpi_vals.has("I6"):
+		var lbl_i6: Label = _kpi_vals["I6"]
+		if _ind.has("I6"):
+			var e_val: float = float(_ind["I6"])
+			lbl_i6.text = "%.0f %%" % (e_val * 100.0 if e_val <= 1.0 else e_val)
+		else:
+			lbl_i6.text = "—"
 	_notes_lbl.text = "\n".join(_notes)
+	# toast de confirmation (sauvegarde / redémarrage)
+	if _toast_panel != null:
+		var rem := _toast_until - now
+		if not _toast_text.is_empty() and rem > 0.0:
+			_toast_lbl.text = _toast_text
+			_toast_panel.modulate.a = clampf(rem / 0.8, 0.0, 1.0)
+		else:
+			_toast_panel.modulate.a = 0.0
 	# bandeau d'annonce : 9 s puis fondu
 	var age := now - _announcement_at
 	if not _announcement.is_empty() and age < BANNER_S:

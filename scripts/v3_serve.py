@@ -3,7 +3,9 @@
 
 Le serveur ne simule rien : il diffuse les trames du contrat
 (`docs/v3/donnees-et-api.md` §5) et accepte les commandes `inject`,
-`agent` (dossier étiqueté) et `switch_world` (changement de monde à chaud).
+`agent` (dossier étiqueté), `switch_world` (changement de monde à chaud),
+les contrôles de lecture (`pause`, `resume`, `set_speed`, `restart`) et la
+bibliothèque de sessions (`save_session`, `list_sessions`, `replay_session`).
 Une injection est appliquée au **tick suivant** (perception unique).
 
 Usage :
@@ -14,8 +16,9 @@ Usage :
     V3_POLICY=hybrid uv run python scripts/v3_serve.py --tick-ms 600
     uv run python scripts/v3_serve.py --start-now     # sans attendre le client
 
-Côté client : `ws://127.0.0.1:8766`, première trame `hello` (avec `available_worlds`
-et capacité `switch_world`), puis `world`, et le flux du run ; dernière trame `end`.
+Côté client : `ws://127.0.0.1:8766`, première trame `hello` (avec `available_worlds`,
+`saved_sessions` et capacités `switch_world`/`pause`/`restart`/`save_session`/
+`replay_session`), puis `world`, et le flux du run ; dernière trame `end`.
 """
 
 from __future__ import annotations
@@ -23,12 +26,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+from pathlib import Path
 
 from maree.v3 import bootstrap
 
 bootstrap.assemble()
 
 from maree.v3.api.server import (  # noqa: E402
+    DEFAULT_SAVED_DIR,
     DEFAULT_SMOKE_TICK,
     DEFAULT_WORLD,
     POLICIES,
@@ -44,6 +49,7 @@ from maree.v3.api.server import (  # noqa: E402
 )
 
 __all__ = [
+    "DEFAULT_SAVED_DIR",
     "DEFAULT_SMOKE_TICK",
     "DEFAULT_WORLD",
     "POLICIES",
@@ -61,7 +67,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=int(os.environ.get("V3_PORT", "8766")))
-    ap.add_argument("--world", default=DEFAULT_WORLD, help="chemin YAML, preset (ex. hall_3) ou id (ex. museum_aubel)")
+    ap.add_argument(
+        "--world",
+        default=DEFAULT_WORLD,
+        help="chemin YAML, preset (ex. hall_3) ou id (ex. museum_aubel)",
+    )
     ap.add_argument("--level", default="L0", help="identifiant de l'étage (ex. L0, L1)")
     ap.add_argument("--agents", type=int, default=60)
     ap.add_argument("--ticks", type=int, default=60)
@@ -71,6 +81,12 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--hold-s", type=float, default=1.5, help="maintien du socket après end")
     ap.add_argument("--start-now", action="store_true", help="ne pas attendre un client")
+    ap.add_argument(
+        "--saved-dir",
+        type=Path,
+        default=DEFAULT_SAVED_DIR,
+        help="dossier des sessions enregistrées (par défaut runs/v3/saved)",
+    )
     args = ap.parse_args()
 
     sim, timeline = build_simulation(
@@ -91,6 +107,7 @@ def main() -> int:
             tick_ms=args.tick_ms,
             wait_client=not args.start_now,
             hold_s=args.hold_s,
+            saved_dir=args.saved_dir,
         )
     )
     return 0

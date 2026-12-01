@@ -38,6 +38,9 @@ PORT = 8897
 PORT_MALL = 8898
 PORT_SWITCH = 8899
 PORT_SWITCH_4PACK = 8900
+PORT_PLAYBACK = 8901
+PORT_RESTART = 8902
+PORT_SESSIONS = 8903
 MALL_PATH = Path("configs/world/mall_aubel.yaml")
 MUSEUM_PATH = Path("configs/world/museum_aubel.yaml")
 STATION_PATH = Path("configs/world/station_aubel.yaml")
@@ -663,5 +666,330 @@ def test_live_ws_switch_world_station_and_conference() -> None:
         and str(f.get("run_id", "")).startswith("serve_conference_aubel")
     ]
     assert conf_snaps and any(len(s.get("agents", {})) == 60 for s in conf_snaps)
+
+
+def test_live_ws_playback_pause_resume_and_set_speed(tmp_path: Path) -> None:
+    async def scenario() -> tuple[list[dict[str, object]], int]:
+        from maree.v3.api.server import build_simulation
+
+        sim, steps = build_simulation(
+            world_spec="hall_3",
+            level="L0",
+            n_agents=8,
+            ticks=6,
+            policy="rules",
+            seed=5,
+        )
+        server = asyncio.create_task(
+            serve_simulation(
+                sim,
+                steps,
+                port=PORT_PLAYBACK,
+                tick_ms=60.0,
+                wait_client=True,
+                hold_s=0.2,
+                saved_dir=tmp_path / "saved",
+            )
+        )
+        await asyncio.sleep(0.25)
+
+        from websockets.asyncio.client import connect
+
+        frames: list[dict[str, object]] = []
+        paused_snapshots_during_hold = 0
+        async with connect(f"ws://127.0.0.1:{PORT_PLAYBACK}") as ws:
+            hello = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
+            frames.append(hello)
+            assert hello["type"] == "hello"
+            assert hello["paused"] is False
+            assert hello["speed"] == 1.0
+            assert hello["replay"] is False
+            for cap in ("pause", "restart", "save_session", "replay_session"):
+                assert cap in hello["capabilities"]
+
+            wframe = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
+            frames.append(wframe)
+            assert wframe["type"] == "world"
+
+            # Wait for the first snapshot, then pause immediately
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
+                frames.append(fr)
+                if fr.get("type") == "snapshot":
+                    break
+
+            await ws.send(json.dumps({"type": "pause"}))
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
+                frames.append(fr)
+                if fr.get("type") == "playback" and fr.get("paused") is True:
+                    break
+
+            # Verify no new ticks advance while paused over ~160ms
+            loop = asyncio.get_running_loop()
+            hold_until = loop.time() + 0.16
+            while loop.time() < hold_until:
+                try:
+                    raw_extra = await asyncio.wait_for(ws.recv(), timeout=0.05)
+                    extra = json.loads(raw_extra)
+                    frames.append(extra)
+                    if extra.get("type") == "snapshot":
+                        paused_snapshots_during_hold += 1
+                except TimeoutError:
+                    pass
+
+            # Change speed while paused (clamped and exact), then resume at 4.0x
+            await ws.send(json.dumps({"type": "set_speed", "speed": 2.0}))
+            await ws.send(json.dumps({"type": "set_speed", "speed": 10.0}))  # clamps to 4.0
+            await ws.send(json.dumps({"type": "resume"}))
+
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+                frames.append(fr)
+                if fr.get("type") == "end":
+                    break
+
+        await asyncio.wait_for(server, timeout=10)
+        return frames, paused_snapshots_during_hold
+
+    frames, paused_snaps = asyncio.run(scenario())
+    assert paused_snaps == 0, f"Aucun tick ne doit avancer en pause, reçu {paused_snaps} snapshots"
+
+    playbacks = [f for f in frames if f.get("type") == "playback"]
+    assert len(playbacks) >= 4, playbacks
+    assert playbacks[0]["paused"] is True and playbacks[0]["speed"] == 1.0
+    assert any(p["paused"] is True and p["speed"] == 2.0 for p in playbacks)
+    assert any(p["paused"] is True and p["speed"] == 4.0 for p in playbacks)
+    assert any(p["paused"] is False and p["speed"] == 4.0 for p in playbacks)
+    assert frames[-1]["type"] == "end"
+
+
+def test_live_ws_restart_rebuilds_from_tick_zero(tmp_path: Path) -> None:
+    async def scenario() -> tuple[list[int], list[int], list[dict[str, object]]]:
+        from maree.v3.api.server import build_simulation
+
+        sim, steps = build_simulation(
+            world_spec="museum_aubel",
+            level="L0",
+            n_agents=12,
+            ticks=5,
+            policy="rules",
+            seed=9,
+        )
+        server = asyncio.create_task(
+            serve_simulation(
+                sim,
+                steps,
+                port=PORT_RESTART,
+                tick_ms=25.0,
+                wait_client=True,
+                hold_s=0.2,
+                saved_dir=tmp_path / "saved",
+            )
+        )
+        await asyncio.sleep(0.25)
+
+        from websockets.asyncio.client import connect
+
+        all_frames: list[dict[str, object]] = []
+        pre_restart_ticks: list[int] = []
+        post_restart_ticks: list[int] = []
+
+        async with connect(f"ws://127.0.0.1:{PORT_RESTART}") as ws:
+            # Read until tick >= 2
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
+                all_frames.append(fr)
+                if fr.get("type") == "snapshot":
+                    t = int(fr["tick"])
+                    pre_restart_ticks.append(t)
+                    if t >= 2:
+                        break
+
+            # Pause first, then trigger restart (must reset paused -> False and restart at tick 0)
+            await ws.send(json.dumps({"type": "pause"}))
+            await ws.send(json.dumps({"type": "restart"}))
+
+            restarted = False
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+                all_frames.append(fr)
+                if (
+                    fr.get("type") == "ack"
+                    and isinstance(fr.get("queued"), dict)
+                    and fr["queued"].get("kind") == "restart"
+                ):
+                    restarted = True
+                    continue
+                if restarted and fr.get("type") == "snapshot":
+                    post_restart_ticks.append(int(fr["tick"]))
+                if restarted and fr.get("type") == "end":
+                    break
+
+        await asyncio.wait_for(server, timeout=10)
+        return pre_restart_ticks, post_restart_ticks, all_frames
+
+    pre_ticks, post_ticks, frames = asyncio.run(scenario())
+    assert pre_ticks and max(pre_ticks) >= 2
+    assert post_ticks and post_ticks[0] == 0, f"Restart doit repartir à tick 0, reçu {post_ticks}"
+
+    restart_acks = [
+        f
+        for f in frames
+        if f.get("type") == "ack"
+        and isinstance(f.get("queued"), dict)
+        and f["queued"].get("kind") == "restart"
+    ]
+    assert len(restart_acks) == 1
+    assert restart_acks[0]["queued"]["world"] == "museum_aubel"
+    assert restart_acks[0]["queued"]["level"] == "L0"
+
+    hellos = [f for f in frames if f.get("type") == "hello"]
+    assert len(hellos) >= 2
+    assert hellos[-1]["paused"] is False
+    assert hellos[-1]["replay"] is False
+    assert hellos[-1]["world"]["id"] == "museum_aubel"
+
+
+def test_live_ws_save_list_and_replay_session(tmp_path: Path) -> None:
+    saved_dir = tmp_path / "saved"
+
+    async def scenario() -> tuple[dict[str, object], list[dict[str, object]], list[dict[str, object]]]:
+        from maree.v3.api.server import build_simulation
+
+        sim, steps = build_simulation(
+            world_spec="museum_aubel",
+            level="L0",
+            n_agents=16,
+            ticks=6,
+            policy="rules",
+            seed=11,
+            smoke_tick=1,
+        )
+        server = asyncio.create_task(
+            serve_simulation(
+                sim,
+                steps,
+                port=PORT_SESSIONS,
+                tick_ms=10.0,
+                wait_client=True,
+                hold_s=0.3,
+                saved_dir=saved_dir,
+            )
+        )
+        await asyncio.sleep(0.25)
+
+        from websockets.asyncio.client import connect
+
+        replay_frames: list[dict[str, object]] = []
+        async with connect(f"ws://127.0.0.1:{PORT_SESSIONS}") as ws:
+            # 1) Let initial run complete to `end`
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+                if fr.get("type") == "end":
+                    break
+
+            # 2) Save session while socket stays alive post-end
+            await ws.send(json.dumps({"type": "save_session", "name": "Musée Crise Test"}))
+            saved_resp: dict[str, object] | None = None
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
+                if fr.get("type") == "session_saved":
+                    saved_resp = fr
+                    break
+            assert saved_resp is not None
+
+            # 3) List sessions explicitly
+            await ws.send(json.dumps({"type": "list_sessions"}))
+            listed_sessions: list[dict[str, object]] = []
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
+                if fr.get("type") == "sessions_list":
+                    listed_sessions = list(fr["sessions"])  # type: ignore[arg-type]
+                    break
+
+            session_meta = saved_resp["session"]  # type: ignore[assignment]
+            assert isinstance(session_meta, dict)
+            session_id = str(session_meta["id"])
+
+            # 4) Trigger replay_session at 4x speed
+            await ws.send(json.dumps({"type": "set_speed", "speed": 4.0}))
+            await ws.send(json.dumps({"type": "replay_session", "session_id": session_id}))
+
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+                replay_frames.append(fr)
+                if fr.get("type") == "end":
+                    break
+
+        await asyncio.wait_for(server, timeout=10)
+        return saved_resp, listed_sessions, replay_frames
+
+    saved_resp, listed_sessions, replay_frames = asyncio.run(scenario())
+
+    meta = saved_resp["session"]
+    assert isinstance(meta, dict)
+    expected_meta_keys = {
+        "id",
+        "name",
+        "world_id",
+        "level",
+        "policy",
+        "saved_at",
+        "ticks",
+        "evacuated",
+        "total_agents",
+        "peak_density",
+        "file",
+    }
+    assert expected_meta_keys.issubset(meta.keys()), meta.keys()
+    assert meta["name"] == "Musée Crise Test"
+    assert meta["world_id"] == "museum_aubel"
+    assert meta["level"] == "L0"
+    assert meta["policy"] == "rules"
+    assert meta["total_agents"] == 16
+    assert int(meta["ticks"]) >= 5
+
+    # Verify real files written on disk
+    jsonl_file = saved_dir / str(meta["file"])
+    index_file = saved_dir / "index.json"
+    assert jsonl_file.is_file()
+    assert index_file.is_file()
+    jsonl_lines = [json.loads(line) for line in jsonl_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(jsonl_lines) >= 8
+    assert jsonl_lines[0]["type"] == "hello"
+    assert jsonl_lines[1]["type"] == "world"
+
+    # Verify list_sessions matches index.json
+    assert len(listed_sessions) == 1
+    assert listed_sessions[0]["id"] == meta["id"]
+
+    # Verify replay stream frames
+    replay_acks = [
+        f
+        for f in replay_frames
+        if f.get("type") == "ack"
+        and isinstance(f.get("queued"), dict)
+        and f["queued"].get("kind") == "replay_session"
+    ]
+    assert len(replay_acks) == 1
+    assert replay_acks[0]["queued"]["session_id"] == meta["id"]
+
+    replay_hellos = [f for f in replay_frames if f.get("type") == "hello"]
+    assert len(replay_hellos) == 1
+    assert replay_hellos[0]["replay"] is True
+    assert replay_hellos[0]["speed"] == 4.0
+    assert isinstance(replay_hellos[0].get("saved_sessions"), list)
+    assert len(replay_hellos[0]["saved_sessions"]) == 1
+
+    replay_worlds = [f for f in replay_frames if f.get("type") == "world"]
+    assert len(replay_worlds) == 1
+    assert replay_worlds[0]["world_id"] == "museum_aubel"
+
+    replay_snaps = [f for f in replay_frames if f.get("type") == "snapshot"]
+    assert len(replay_snaps) == 7  # ticks 0..6
+    assert [int(s["tick"]) for s in replay_snaps] == list(range(0, 7))
+    assert replay_frames[-1]["type"] == "end"
+
 
 

@@ -584,10 +584,10 @@ func _offline_world3d() -> void:
 	await process_frame
 	_check(w._announcement == "Évacuez par A" and w._banner.modulate.a > 0.5, "3D message autorité : bandeau PA affiché")
 
-	# indicateurs
+	# indicateurs (langage naturel : Accord foule %, Évacués, Densité, Erreur sortie)
 	w._handle(JSON.stringify({"v": 3, "type": "crowd", "I1": 0.62, "I2": 0.41, "I3": 0.25, "I5": 1.3, "I6": 0.1, "I7": 42.0}))
 	await process_frame
-	_check((w._kpi_vals["I1"] as Label).text == "0.62" and "25" in (w._kpi_vals["I3"] as Label).text, "3D crowd : bandeau KPI à jour")
+	_check("62" in (w._kpi_vals["I1"] as Label).text and "25" in (w._kpi_vals["I3"] as Label).text, "3D crowd : bandeau KPI langage naturel à jour")
 
 	# sélection + dossier + suivi
 	_check(w.select_agent("A01"), "3D sélection : A01")
@@ -631,4 +631,95 @@ func _offline_world3d() -> void:
 	# nouveau monde → nouvel état (pas de fantômes du monde précédent)
 	w._handle(JSON.stringify({"v": 3, "type": "hello", "run_id": "r2", "world": {"id": "mall_aubel", "levels": ["L0", "L1"]}, "capabilities": ["snapshot"]}))
 	_check(w._actors.is_empty() and w._closed_exits.is_empty(), "3D changement de monde : état remis à zéro")
+
+	# --- Nouveaux contrôles v3 : 4 thèmes distincts, Caméra 360°/Pan, Playback, Sessions, ? Aide ---
+	# 1) 4 thèmes distincts (atmosphère + WorldLandmarks)
+	var theme_skies: Dictionary = {}
+	for wid in ["mall_aubel", "museum_aubel", "station_aubel", "conference_aubel"]:
+		var wd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/%s.json" % wid))
+		wd["type"] = "world"
+		wd["world_id"] = wid
+		w._handle(JSON.stringify(wd))
+		var lm: Node = w._world_root.get_node_or_null("WorldLandmarks")
+		_check(w._world_theme == wid and lm != null and lm.get_child_count() > 0, "3D thème %s : atmosphère + repères 3D construits" % wid)
+		theme_skies[wid] = w._sky_mat.sky_top_color
+	_check(not (theme_skies["mall_aubel"] as Color).is_equal_approx(theme_skies["museum_aubel"] as Color), "3D thèmes : ciel Mall ≠ ciel Musée")
+	_check(not (theme_skies["station_aubel"] as Color).is_equal_approx(theme_skies["conference_aubel"] as Color), "3D thèmes : ciel Gare ≠ ciel Conférence")
+
+	# 2) Caméra Google Maps Pan (glisser gauche > 5px) + Orbite 360° en Follow-Cam + Reset boussole
+	w._handle(JSON.stringify({"v": 3, "type": "snapshot", "tick": 2, "agents": {"1": [15.0, 12.0]}}))
+	var before_target: Vector3 = w._d_target
+	var lpress := InputEventMouseButton.new()
+	lpress.button_index = MOUSE_BUTTON_LEFT
+	lpress.pressed = true
+	lpress.position = Vector2(200, 200)
+	w._unhandled_input(lpress)
+	var ldrag := InputEventMouseMotion.new()
+	ldrag.position = Vector2(240, 220)
+	ldrag.relative = Vector2(40, 20)
+	w._unhandled_input(ldrag)
+	var lrel := InputEventMouseButton.new()
+	lrel.button_index = MOUSE_BUTTON_LEFT
+	lrel.pressed = false
+	lrel.position = Vector2(240, 220)
+	w._unhandled_input(lrel)
+	_check(w._d_target.distance_to(before_target) > 0.05, "3D caméra : glisser gauche (>5px) déplace la vue (pan)")
+
+	w.select_agent("A01")
+	w.follow_selected()
+	var f_yaw0: float = w._follow_yaw
+	var f_pitch0: float = w._follow_pitch
+	var rpress := InputEventMouseButton.new()
+	rpress.button_index = MOUSE_BUTTON_RIGHT
+	rpress.pressed = true
+	w._unhandled_input(rpress)
+	var rdrag := InputEventMouseMotion.new()
+	rdrag.relative = Vector2(120, -40)
+	w._unhandled_input(rdrag)
+	var rrel := InputEventMouseButton.new()
+	rrel.button_index = MOUSE_BUTTON_RIGHT
+	rrel.pressed = false
+	w._unhandled_input(rrel)
+	_check(absf(w._follow_yaw - f_yaw0) > 0.5 and absf(w._follow_pitch - f_pitch0) > 0.1, "3D caméra Follow : orbite libre 360° (yaw/pitch) autour du personnage")
+	w.reset_camera_view()
+	_check(w._cam_mode == "free" and w._compass_btn != null and "Reset" in w._compass_btn.text, "3D boussole : Reset vue d'ensemble")
+
+	# 3) Playback : pause / resume / set_speed / restart
+	w.toggle_pause()
+	_check(w._last_cmd.get("type") == "pause" and w._paused, "3D playback : pause envoyée")
+	w._handle(JSON.stringify({"v": 3, "type": "playback", "paused": true, "speed": 2.0}))
+	_check(w._paused and absf(w._sim_speed - 2.0) < 0.01 and "Reprendre" in w._pause_btn.text, "3D playback : trame playback (paused=true, speed=2.0)")
+	w.toggle_pause()
+	_check(w._last_cmd.get("type") == "resume" and not w._paused, "3D playback : resume envoyé")
+	w.set_sim_speed(0.5)
+	_check(w._last_cmd.get("type") == "set_speed" and absf(float(w._last_cmd.get("speed", 0.0)) - 0.5) < 0.01, "3D playback : set_speed 0.5× envoyé")
+	w.restart_simulation()
+	_check(w._last_cmd.get("type") == "restart", "3D playback : restart envoyé")
+
+	# 4) Sessions sauvegardées & Rejeu
+	w.save_current_session()
+	_check(w._last_cmd.get("type") == "save_session", "3D sessions : save_session envoyé")
+	w._handle(JSON.stringify({
+		"v": 3, "type": "session_saved",
+		"session": {"id": "sess_01", "name": "Test Mall", "world_id": "mall_aubel", "policy": "rules", "evacuated": 42, "total_agents": 60, "saved_at": "2026-12-01"},
+		"saved_sessions": [{"id": "sess_01", "name": "Test Mall", "world_id": "mall_aubel", "policy": "rules", "evacuated": 42, "total_agents": 60, "saved_at": "2026-12-01"}],
+	}))
+	_check(w._saved_sessions.size() == 1 and "sauvegardée" in w._toast_text, "3D sessions : session_saved + toast confirmation")
+	w._handle(JSON.stringify({
+		"v": 3, "type": "sessions_list",
+		"sessions": [
+			{"id": "sess_01", "name": "Test Mall", "world_id": "mall_aubel", "policy": "rules", "evacuated": 42, "total_agents": 60, "saved_at": "2026-12-01"},
+			{"id": "sess_02", "name": "Test Gare", "world_id": "station_aubel", "policy": "hybrid", "evacuated": 55, "total_agents": 60, "saved_at": "2026-12-01"},
+		],
+	}))
+	_check(w._saved_sessions.size() == 2 and w._sessions_list_box.get_child_count() == 2, "3D sessions : sessions_list peuplée (2 sessions)")
+	w.replay_saved_session("sess_02")
+	_check(w._last_cmd.get("type") == "replay_session" and w._last_cmd.get("session_id") == "sess_02", "3D sessions : replay_session envoyé")
+
+	# 5) ? Aide quick-guide popover
+	_check(w._help_panel != null and not w._help_panel.visible, "3D Aide : popover replié par défaut")
+	w._toggle_help()
+	_check(w._help_panel.visible, "3D Aide : popover affiché au clic")
+	w._toggle_help(false)
+	_check(not w._help_panel.visible, "3D Aide : popover refermé proprement")
 	w.queue_free()

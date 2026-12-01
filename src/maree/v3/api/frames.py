@@ -44,11 +44,18 @@ def hello_frame(
     available_worlds: list[dict[str, Any]] | None = None,
     policy: str | None = None,
     can_switch_world: bool = False,
+    saved_sessions: list[dict[str, Any]] | None = None,
+    paused: bool = False,
+    speed: float = 1.0,
+    replay: bool = False,
+    can_playback: bool = False,
 ) -> dict[str, Any]:
     """Première trame : identité du run et capacités du serveur."""
     capabilities = ["snapshot", "event", "agent_dossier", "inject"]
     if can_switch_world or available_worlds is not None:
         capabilities.append("switch_world")
+    if can_playback or can_switch_world or saved_sessions is not None:
+        capabilities.extend(["pause", "restart", "save_session", "replay_session"])
     frame: dict[str, Any] = {
         "v": PROTOCOL_VERSION,
         "schema": EVENT_SCHEMA_ID,
@@ -57,6 +64,9 @@ def hello_frame(
         "world": {"id": world.id, "hash": world_hash, "levels": [lv.id for lv in world.levels]},
         "protocol_version": PROTOCOL_VERSION,
         "agents": nd_agents,
+        "paused": bool(paused),
+        "speed": float(speed),
+        "replay": bool(replay),
         "capabilities": capabilities,
     }
     if level is not None:
@@ -65,7 +75,20 @@ def hello_frame(
         frame["policy"] = policy
     if available_worlds is not None:
         frame["available_worlds"] = available_worlds
+    if saved_sessions is not None:
+        frame["saved_sessions"] = saved_sessions
     return frame
+
+
+def playback_frame(paused: bool, speed: float) -> dict[str, Any]:
+    """Trame d'état de lecture (pause / vitesse)."""
+    return {
+        "v": PROTOCOL_VERSION,
+        "schema": EVENT_SCHEMA_ID,
+        "type": "playback",
+        "paused": bool(paused),
+        "speed": float(speed),
+    }
 
 
 def world_frame(world: WorldSpec, world_hash: str) -> dict[str, Any]:
@@ -229,5 +252,6 @@ __all__ = [
     "error_frame",
     "frame_for",
     "hello_frame",
+    "playback_frame",
     "world_frame",
 ]
