@@ -384,6 +384,8 @@ class Simulation:
                 for label in ts.closed_exits:
                     if label not in self.scene.closed_exits:
                         self.scene.closed_exits.add(label)
+                        if self.physics is not None:
+                            self.physics.close_exit(label)
                         self._note_danger(tick)
                         self._emit("world.exit_closed", tick, tick, {"exit": label})
                 for agent_uid, msg in ts.messages:
@@ -440,6 +442,8 @@ class Simulation:
                 label = str(payload.get("exit", ""))
                 if label and label not in self.scene.closed_exits:
                     self.scene.closed_exits.add(label)
+                    if self.physics is not None:
+                        self.physics.close_exit(label)
                     self._note_danger(tick)
                     self._emit("world.exit_closed", tick, tick, {"exit": label})
             elif kind == "message":

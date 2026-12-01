@@ -734,4 +734,30 @@ func _offline_world3d() -> void:
 	_check(w._help_panel.visible, "3D Aide : popover affiché au clic")
 	w._toggle_help(false)
 	_check(not w._help_panel.visible, "3D Aide : popover refermé proprement")
+
+	# 6) Immeuble Aubel (#1 lobby card, multi-pièces, coquille Cut, locomotion, badge LLM vs Repli)
+	var lobby_list: Array = w._merged_lobby_worlds()
+	_check(not lobby_list.is_empty() and str(lobby_list[0].get("id", "")) == "immeuble_aubel", "3D Lobby : immeuble_aubel en carte #1")
+	_check(w._local_worlds.size() >= 5 and w._lobby_cards.size() >= 5, "3D Lobby : 5 mondes locaux & cartes affichées (%d)" % w._lobby_cards.size())
+	var imm: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/immeuble_aubel.json"))
+	_check(typeof(imm) == TYPE_DICTIONARY, "3D JSON immeuble_aubel : fichier valide")
+	imm["type"] = "world"
+	imm["world_id"] = "immeuble_aubel"
+	w._handle(JSON.stringify(imm))
+	var imm_exits: Array = w._exit_nodes.keys()
+	imm_exits.sort()
+	_check(w._world_id == "immeuble_aubel" and w._level_nodes.size() == 2 and imm_exits == ["A", "B", "C", "D", "E"], "3D world immeuble_aubel : 2 niveaux, 5 issues (A–E)")
+	_check(absf(float(w._level_nodes["L1"]["elev"]) - 3.4) < 0.001, "3D immeuble_aubel : hauteur sous plafond 3.4 m")
+	w.set_floor_mode("cut")
+	_check((w._level_nodes["L1"]["shell"] as Node3D).visible and not (w._level_nodes["L1"]["walls"] as Node3D).visible, "3D immeuble_aubel Cut : coquille extérieure L1 visible en coupe")
+	w._handle(JSON.stringify({"v": 3, "type": "hello", "run_id": "imm_llm", "level": "L0", "policy": "llm", "world": {"id": "immeuble_aubel", "levels": ["L0", "L1"]}, "capabilities": ["snapshot", "inject"]}))
+	w._handle(JSON.stringify({"v": 3, "type": "snapshot", "tick": 1, "agents": {"1": [6.0, 4.0], "2": [18.0, 12.0]}}))
+	var b1: Node3D = w._actors["A01"]
+	var b2: Node3D = w._actors["A02"]
+	_check(absf(b1.anim_offset - b2.anim_offset) > 0.001, "3D locomotion : phase d'animation décalée par agent")
+	w._handle(JSON.stringify({"v": 3, "type": "decision", "agent": "1", "archetype": "habitue", "action": "go_exit", "target": "A", "arm": "llm", "fallback": false}))
+	_check(w._llm_live_count == 1 and "IA LLM active" in w._llm_badge_lbl.text, "3D badge LLM : IA LLM active affiché sur décision LLM réelle")
+	w._handle(JSON.stringify({"v": 3, "type": "hello", "run_id": "imm_fb", "level": "L0", "policy": "hybrid", "world": {"id": "immeuble_aubel", "levels": ["L0", "L1"]}, "capabilities": ["snapshot", "inject"]}))
+	w._handle(JSON.stringify({"v": 3, "type": "decision", "agent": "1", "archetype": "habitue", "action": "go_exit", "target": "A", "arm": "rules", "fallback": true}))
+	_check(w._llm_fallback_count == 1 and "Repli Règles" in w._llm_badge_lbl.text and "8081" in w._llm_badge_lbl.text, "3D badge LLM : alerte Repli Règles (LLM 8081 hors-ligne) affichée")
 	w.queue_free()

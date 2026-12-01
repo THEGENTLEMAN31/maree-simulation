@@ -74,9 +74,9 @@ def main() -> int:
     )
     ap.add_argument("--level", default="L0", help="identifiant de l'étage (ex. L0, L1)")
     ap.add_argument("--agents", type=int, default=60)
-    ap.add_argument("--ticks", type=int, default=60)
-    ap.add_argument("--tick-seconds", type=float, default=2.0)
-    ap.add_argument("--tick-ms", type=float, default=400.0)
+    ap.add_argument("--ticks", type=int, default=200)
+    ap.add_argument("--tick-seconds", type=float, default=0.6)
+    ap.add_argument("--tick-ms", type=float, default=150.0)
     ap.add_argument("--policy", default=os.environ.get("V3_POLICY", "rules"), choices=sorted(POLICIES))
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--hold-s", type=float, default=1.5, help="maintien du socket après end")
@@ -97,6 +97,7 @@ def main() -> int:
         tick_seconds=args.tick_seconds,
         policy=args.policy,
         seed=args.seed,
+        llm_url=os.environ.get("MAREE_LLM_URL", "http://127.0.0.1:8081/v1"),
     )
     asyncio.run(
         serve_simulation(

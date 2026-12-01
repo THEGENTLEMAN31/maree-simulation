@@ -46,6 +46,8 @@ const KIND_TEX := {
 	"galerie": "herringbone_parquet", "gallery": "herringbone_parquet",
 	"musee": "herringbone_parquet", "auditorium": "Carpet016",
 	"boutique": "Carpet016", "shop": "Carpet016",
+	"bureau": "herringbone_parquet", "reunion": "Carpet016",
+	"appart": "herringbone_parquet", "palier": "concrete_floor_01", "couloir": "interior_tiles",
 }
 const POLY_HAVEN := "res://assets/textures/poly_haven/"
 const AMBIENT := "res://assets/textures/ambientcg/"
@@ -77,6 +79,12 @@ const FURNITURE_HEIGHT := {
 	"shelf": 1.85,
 }
 const WORLD_META := {
+	"immeuble_aubel": {
+		"title": "Immeuble Aubel · Bureaux & Logements",
+		"badge": "2 ÉTAGES · MULTI-PIÈCES",
+		"desc": "Immeuble en brique terre cuite & verre : bureaux cloisonnés au RDC, logements à l'étage, portes 2 m et 5 issues.",
+		"accent": "#ea580c",
+	},
 	"mall_aubel": {
 		"title": "Mall Aubel",
 		"badge": "2 ÉTAGES · ATRIUM",
@@ -140,8 +148,12 @@ class Actor extends Node3D:
 	var yaw := 0.0
 	var ground_yaw := 0.0
 	var phase := 0.0
+	var anim_offset := 0.0
+	var speed_jitter := 1.0
 	var speed := 0.0
+	var intention := ""
 	var emote_until := 0.0
+	var hesitate_until := 0.0
 	var evacuated := false
 	var threatened := false
 	var selected := false
@@ -162,12 +174,16 @@ class Actor extends Node3D:
 			position = goal
 			snapped = true
 		else:
-			position = position.lerp(goal, 1.0 - exp(-delta * 6.0))
+			position = position.lerp(goal, 1.0 - exp(-delta * 5.4))
 		var v := (position - prev) / maxf(delta, 0.0001)
-		vel = vel.lerp(v, 1.0 - exp(-delta * 8.0))
+		vel = vel.lerp(v, 1.0 - exp(-delta * 7.5))
 		speed = Vector2(vel.x, vel.z).length()
-		if speed > 0.2:
-			yaw = lerp_angle(yaw, atan2(vel.x, vel.z), 1.0 - exp(-delta * 10.0))
+		if speed > 0.16:
+			yaw = lerp_angle(yaw, atan2(vel.x, vel.z), 1.0 - exp(-delta * 8.2))
+		elif face_to is Vector3:
+			var df: Vector3 = (face_to as Vector3) - position
+			if Vector2(df.x, df.z).length() > 0.4:
+				yaw = lerp_angle(yaw, atan2(df.x, df.z), 1.0 - exp(-delta * 4.2))
 		body.rotation.y = yaw
 		# chevron : vers l'issue crue, sinon vers le cap
 		var gy := yaw
@@ -179,11 +195,11 @@ class Actor extends Node3D:
 		chevron.rotation.y = ground_yaw
 		phase += delta * (4.0 + speed * 3.0)
 		var want := "idle"
-		if emote_until > now:
+		if emote_until > now or (hesitate_until > now and speed < 0.25):
 			want = "emote"
-		elif speed > 1.9 or (threatened and speed > 0.5):
+		elif speed > 1.85 or (threatened and speed > 0.45):
 			want = "sprint"
-		elif speed > 0.25:
+		elif speed > 0.22:
 			want = "walk"
 		_play(want)
 		if fallback_rig:
@@ -219,13 +235,13 @@ class Actor extends Node3D:
 						ext_wave_next = now + ext_wave_period * 0.45
 						chevron.visible = false
 				else:
-					var walk_spd := 1.5
+					var walk_spd := 1.5 * speed_jitter
 					var step_d := minf(walk_spd * delta, hdist)
 					var dir := Vector2(to_wp.x, to_wp.z) / maxf(hdist, 0.0001)
 					var next_y := lerpf(position.y, wp.y, clampf(step_d / maxf(hdist, 0.0001), 0.0, 1.0))
 					position = Vector3(position.x + dir.x * step_d, next_y, position.z + dir.y * step_d)
 					speed = walk_spd
-					yaw = lerp_angle(yaw, atan2(dir.x, dir.y), 1.0 - exp(-delta * 10.0))
+					yaw = lerp_angle(yaw, atan2(dir.x, dir.y), 1.0 - exp(-delta * 8.5))
 					ground_yaw = yaw
 					chevron.rotation.y = ground_yaw
 					body.rotation.y = yaw
@@ -255,15 +271,25 @@ class Actor extends Node3D:
 		ring.scale = ring.scale.lerp(Vector3(s, 1, s), 1.0 - exp(-maxf(delta, 0.016) * 10.0))
 
 	func _play(role: String) -> void:
-		if role == cur_role:
-			if anim != null and role == "walk" and roles.has("walk"):
-				anim.speed_scale = clampf(speed / 1.3, 0.6, 1.8)
-			return
+		var switched := (role != cur_role)
 		cur_role = role
 		if anim == null or not roles.has(role):
 			return
-		anim.speed_scale = 1.0
-		anim.play(str(roles[role]), 0.2)
+		var anim_name := str(roles[role])
+		if switched:
+			anim.play(anim_name, 0.24)
+			if role != "emote":
+				var an := anim.get_animation(anim_name)
+				if an != null and an.length > 0.05:
+					anim.advance(anim_offset * an.length)
+		if role == "walk":
+			anim.speed_scale = clampf((speed / 1.35) * speed_jitter, 0.7, 1.6)
+		elif role == "sprint":
+			anim.speed_scale = clampf((speed / 2.2) * speed_jitter, 0.85, 1.6)
+		elif role == "idle":
+			anim.speed_scale = clampf(0.85 + 0.3 * anim_offset, 0.8, 1.15)
+		else:
+			anim.speed_scale = 1.0
 
 	func set_belief(c: Color) -> void:
 		ring_mat.albedo_color = c
@@ -375,6 +401,10 @@ var _local_worlds: Dictionary = {}    # wid -> {id, levels, spaces, exits, dims,
 var _hud: CanvasLayer
 var _status_lbl: Label
 var _stats_lbl: Label
+var _llm_badge: PanelContainer
+var _llm_badge_lbl: Label
+var _llm_live_count := 0
+var _llm_fallback_count := 0
 var _pills: Dictionary = {}
 var _world_pick: OptionButton
 var _level_pick: OptionButton
@@ -459,7 +489,7 @@ func _ready() -> void:
 	# Ne jamais démarrer sur un écran noir vide : précharger le monde local en toile de fond
 	var init_world := OS.get_environment("MAREE_WORLD")
 	if init_world.is_empty():
-		init_world = "mall_aubel"
+		init_world = "immeuble_aubel" if _local_worlds.has("immeuble_aubel") else "mall_aubel"
 	if _demo:
 		_load_demo_world(init_world)
 		_populate_demo()
@@ -590,6 +620,25 @@ func _apply_world_atmosphere(world_id: String) -> void:
 	if _env == null or _sky_mat == null or _sun == null:
 		return
 	match _world_theme:
+		"immeuble_aubel":
+			# Immeuble Aubel : matinée architecturale chaude mettant en valeur la brique terre cuite & verre
+			_sky_mat.sky_top_color = Color(0.36, 0.62, 0.90)
+			_sky_mat.sky_horizon_color = Color(0.86, 0.87, 0.91)
+			_sky_mat.ground_bottom_color = Color(0.42, 0.39, 0.38)
+			_sky_mat.ground_horizon_color = Color(0.76, 0.74, 0.73)
+			_env.ambient_light_color = Color(0.96, 0.93, 0.88)
+			_env.ambient_light_energy = 0.74
+			_env.fog_light_color = Color(0.84, 0.85, 0.89)
+			_env.fog_density = 0.0019
+			_sun.light_color = Color(1.0, 0.94, 0.84)
+			_sun.light_energy = 1.28
+			_sun.rotation_degrees = Vector3(-50, -34, 0)
+			if _fill_light != null:
+				_fill_light.light_color = Color(0.82, 0.90, 1.0)
+				_fill_light.light_energy = 0.44
+			if _bounce_light != null:
+				_bounce_light.light_color = Color(0.94, 0.80, 0.68)
+				_bounce_light.light_energy = 0.24
 		"museum_aubel":
 			# Musée Aubel : ciel couvert architectural frais + contraste galerie plus profond
 			_sky_mat.sky_top_color = Color(0.42, 0.50, 0.62)
@@ -1085,6 +1134,7 @@ func _handle_hello(m: Dictionary) -> void:
 	_refresh_sessions_ui()
 	_sync_playback_ui()
 	_refresh_exit_options()
+	_refresh_llm_badge()
 	_apply_live_state()
 
 
@@ -1211,6 +1261,9 @@ func _reset_run_state() -> void:
 	_evacuated = 0
 	_total_agents = 0
 	_tick = 0
+	_llm_live_count = 0
+	_llm_fallback_count = 0
+	_refresh_llm_badge()
 	_selected = ""
 	_dossier = {}
 	_dossier_dirty = true
@@ -1316,18 +1369,28 @@ func _handle_decision(m: Dictionary) -> void:
 	e["intention_target"] = target
 	if action in ["go_exit", "guide"] and not target.is_empty():
 		e["belief"] = target
+	var arm := _s(m, "arm", "rules")
+	var is_fb := bool(m.get("fallback", false))
+	if not is_fb and arm != "rules" and not arm.is_empty():
+		_llm_live_count += 1
+	elif is_fb and (_policy in ["llm", "hybrid"] or arm != "rules"):
+		_llm_fallback_count += 1
 	e["last_decision"] = {
-		"tick": int(m.get("t_trait", m.get("tick", 0))), "arm": _s(m, "arm", "rules"),
+		"tick": int(m.get("t_trait", m.get("tick", 0))), "arm": arm,
 		"reason": _s(m, "reason"), "action": action, "target": target,
-		"fallback": bool(m.get("fallback", false)),
+		"fallback": is_fb,
 	}
 	_agents[aid] = e
 	var a: Actor = _actors.get(aid)
 	if a != null:
 		a.archetype = _s(e, "profile", "visiteur")
+		a.intention = action
 		_apply_belief(a, e)
 		if action == "guide":
 			a.emote_until = Time.get_ticks_msec() / 1000.0 + 2.2
+		elif action == "search":
+			a.hesitate_until = Time.get_ticks_msec() / 1000.0 + 1.1
+	_refresh_llm_badge()
 	_dossier_dirty = true
 
 
@@ -1807,11 +1870,15 @@ func build_world(world: Dictionary) -> void:
 		var walls := Node3D.new()
 		walls.name = "Walls"
 		root.add_child(walls)
+		var shell := Node3D.new()
+		shell.name = "Shell"
+		shell.visible = false
+		root.add_child(shell)
 		var furn := Node3D.new()
 		furn.name = "Furniture"
 		root.add_child(furn)
 		_level_nodes[lid] = {
-			"root": root, "walls": walls, "furn": furn,
+			"root": root, "walls": walls, "shell": shell, "furn": furn,
 			"floors": [], "rails": [], "labels": [],
 			"elev": float(lv.get("elevation", 0.0)),
 			"height": float(lv.get("height", 4.0)),
@@ -1843,6 +1910,7 @@ func _build_level(lv: Dictionary) -> void:
 	var info: Dictionary = _level_nodes[lid]
 	var root: Node3D = info["root"]
 	var walls: Node3D = info["walls"]
+	var shell: Node3D = info["shell"]
 	var furn: Node3D = info["furn"]
 	var floors: Array = info["floors"]
 	var rails: Array = info["rails"]
@@ -1881,6 +1949,14 @@ func _build_level(lv: Dictionary) -> void:
 		var a := outline[i]
 		var b := outline[(i + 1) % outline.size()]
 		_wall_with_gaps(walls, a, b, exits, h)
+	# coquille extérieure multi-étages visible en mode Cut pour Immeuble Aubel
+	if _world_theme == "immeuble_aubel" and float(lv.get("elevation", 0.0)) > 0.1:
+		_build_upper_shell(shell, outline, exits, h)
+	# linteaux et encadrements de portes intérieures (portails)
+	if _world_theme == "immeuble_aubel":
+		for pt in lv.get("portals", []):
+			if typeof(pt) == TYPE_DICTIONARY:
+				_build_door_portal(walls, pt as Dictionary, h)
 	# garde-corps vitré + main courante acier autour des trous (atrium)
 	for hp in holes:
 		for i in range(hp.size()):
@@ -1909,6 +1985,10 @@ func _build_level(lv: Dictionary) -> void:
 			_build_conference_stage(walls, poly, oh)
 		elif _world_theme == "conference_aubel" and oid.contains("GRADINS"):
 			_build_auditorium_gradins(walls, poly, oh)
+		elif _world_theme == "immeuble_aubel" and okind in ["desk", "bureau", "table"]:
+			_build_office_desk(walls, poly, oh)
+		elif _world_theme == "immeuble_aubel" and okind in ["shelf", "armoire", "storage"]:
+			_build_office_shelf(walls, poly, oh)
 		elif okind in ["boutique", "shop", "vitrine", "kiosk", "kiosque", "food", "cafe", "booth"] and oh >= 1.8:
 			_build_glazed_storefront(walls, poly, oh, okind, oid, ob_idx)
 		elif okind in ["turnstile", "portique", "island", "barrier"]:
@@ -1919,6 +1999,8 @@ func _build_level(lv: Dictionary) -> void:
 			var m: StandardMaterial3D
 			if _world_theme == "museum_aubel" and okind in ["partition", "wall", "mur"]:
 				m = _material("museum_charcoal")
+			elif _world_theme == "immeuble_aubel" and okind in ["partition", "wall", "mur"]:
+				m = _material("drywall")
 			elif okind in ["partition", "wall", "mur"]:
 				m = _material("plaster")
 			elif okind in ["stage", "seating", "desk", "banc", "auditorium"]:
@@ -1926,7 +2008,7 @@ func _build_level(lv: Dictionary) -> void:
 			else:
 				m = _material("concrete")
 			walls.add_child(_prism(poly, oh, m, 0.0, true))
-			var cap_m := _material("mullion")
+			var cap_m := _material("door_frame") if (_world_theme == "immeuble_aubel" and okind in ["partition", "wall", "mur"]) else _material("mullion")
 			walls.add_child(_prism(poly, 0.07, cap_m, oh, false))
 			if _world_theme == "museum_aubel" and okind in ["partition", "wall", "mur"] and oh >= 2.0:
 				_mount_framed_artworks(walls, poly, oh, ob_idx)
@@ -2172,6 +2254,124 @@ func _build_conference_stage(parent: Node3D, poly: PackedVector2Array, oh: float
 		parent.add_child(spot)
 
 
+func _build_office_desk(parent: Node3D, poly: PackedVector2Array, oh: float) -> void:
+	var bb := _bbox(poly)
+	if bb.size == Vector2.ZERO:
+		return
+	var c := bb.get_center()
+	var w := maxf(bb.size.x, 0.8)
+	var d := maxf(bb.size.y, 0.6)
+	var top_h := clampf(oh, 0.72, 1.2)
+	# plateau bois chêne + piètement acier
+	var top := _part(parent, _box(Vector3(w, 0.06, d)), _material("desk_top"), Vector3(c.x, top_h - 0.03, c.y))
+	top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var frame_mat := _material("mullion")
+	for sx in [-w * 0.44, w * 0.44]:
+		for sz in [-d * 0.40, d * 0.40]:
+			_part(parent, _box(Vector3(0.06, top_h - 0.06, 0.06)), frame_mat, Vector3(c.x + sx, (top_h - 0.06) * 0.5, c.y + sz))
+	# écrans / dossiers discrets sur les bureaux
+	var n_screens := clampi(int(w / 1.8), 1, 3)
+	for i in range(n_screens):
+		var ox := ((float(i) + 0.5) / float(n_screens) - 0.5) * (w * 0.72)
+		_part(parent, _box(Vector3(0.52, 0.30, 0.04)), frame_mat, Vector3(c.x + ox, top_h + 0.20, c.y))
+		_part(parent, _box(Vector3(0.10, 0.12, 0.08)), frame_mat, Vector3(c.x + ox, top_h + 0.06, c.y))
+
+
+func _build_office_shelf(parent: Node3D, poly: PackedVector2Array, oh: float) -> void:
+	var bb := _bbox(poly)
+	if bb.size == Vector2.ZERO:
+		return
+	var c := bb.get_center()
+	var w := maxf(bb.size.x, 0.6)
+	var d := maxf(bb.size.y, 0.5)
+	var sh := maxf(oh, 1.8)
+	var frame_mat := _material("mullion")
+	var wood_mat := _material("desk_top")
+	# caisson vertical + étagères + classeurs colorés
+	_part(parent, _box(Vector3(w, sh, 0.08)), frame_mat, Vector3(c.x, sh * 0.5, c.y - d * 0.45))
+	for sx in [-w * 0.48, w * 0.48]:
+		_part(parent, _box(Vector3(0.06, sh, d)), frame_mat, Vector3(c.x + sx, sh * 0.5, c.y))
+	for lv_y in [0.15, 0.65, 1.15, 1.65, sh - 0.04]:
+		if lv_y <= sh:
+			_part(parent, _box(Vector3(w - 0.08, 0.05, d - 0.04)), wood_mat, Vector3(c.x, lv_y, c.y))
+
+
+func _build_door_portal(parent: Node3D, pt: Dictionary, h: float) -> void:
+	var seg: Array = pt.get("segment", [])
+	if seg.size() < 2:
+		return
+	var p := Vector2(float(seg[0][0]), float(seg[0][1]))
+	var q := Vector2(float(seg[1][0]), float(seg[1][1]))
+	if p.distance_to(q) < 0.4:
+		return
+	var door_h := minf(2.25, h - 0.35)
+	var frame_mat := _material("door_frame")
+	var wall_mat := _material("drywall")
+	# montants de porte
+	for j in [p, q]:
+		var jamb := MeshInstance3D.new()
+		jamb.mesh = _box(Vector3(0.11, door_h, WALL_T + 0.06))
+		jamb.material_override = frame_mat
+		jamb.position = Vector3(j.x, door_h * 0.5, j.y)
+		jamb.rotation.y = atan2(-(q.y - p.y), q.x - p.x)
+		parent.add_child(jamb)
+	# traverse supérieure + imposte cloison jusqu'au plafond
+	parent.add_child(_box_between(p, q, 0.10, WALL_T + 0.06, frame_mat, door_h - 0.04))
+	if h > door_h + 0.06:
+		parent.add_child(_box_between(p, q, h - door_h - 0.06, WALL_T, wall_mat, door_h + 0.06))
+	# seuil discret au sol
+	parent.add_child(_box_between(p, q, 0.02, WALL_T + 0.04, frame_mat, 0.0))
+
+
+func _build_upper_shell(parent: Node3D, outline: PackedVector2Array, exits: Array, h: float) -> void:
+	var shell_mat := _material("terracotta_shell")
+	var glass_mat := _material("facade_glass")
+	var trim_mat := _material("mullion")
+	for i in range(outline.size()):
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var l := a.distance_to(b)
+		if l < 0.05:
+			continue
+		var dir := (b - a) / l
+		var gaps: Array = []
+		for ex in exits:
+			var seg: Array = ex.get("segment", [])
+			if seg.size() < 2:
+				continue
+			var p := Vector2(float(seg[0][0]), float(seg[0][1]))
+			var q := Vector2(float(seg[1][0]), float(seg[1][1]))
+			if _dist_seg(p, a, b) < 0.2 and _dist_seg(q, a, b) < 0.2:
+				var t0 := (p - a).dot(dir)
+				var t1 := (q - a).dot(dir)
+				gaps.append([minf(t0, t1), maxf(t0, t1)])
+		gaps.sort_custom(func(x, y): return x[0] < y[0])
+		var cur := 0.0
+		for g in gaps:
+			var g0 := float(g[0])
+			var g1 := float(g[1])
+			if g0 - cur > 0.1:
+				_add_shell_bay(parent, a + dir * cur, a + dir * g0, h, shell_mat, glass_mat, trim_mat)
+			cur = maxf(cur, g1)
+		if l - cur > 0.1:
+			_add_shell_bay(parent, a + dir * cur, b, h, shell_mat, glass_mat, trim_mat)
+
+
+func _add_shell_bay(parent: Node3D, p0: Vector2, p1: Vector2, h: float, shell_mat: Material, glass_mat: Material, trim_mat: Material) -> void:
+	var sp := _box_between(p0, p1, 0.90, 0.22, shell_mat, 0.0)
+	sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(sp)
+	var win := _box_between(p0, p1, maxf(h - 1.7, 0.6), 0.10, glass_mat, 0.90)
+	win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(win)
+	var top := _box_between(p0, p1, 0.80, 0.22, shell_mat, maxf(h - 0.80, 0.95))
+	top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(top)
+	var cornice := _box_between(p0, p1, 0.12, 0.28, trim_mat, maxf(h - 0.12, 0.95))
+	cornice.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(cornice)
+
+
 func _build_world_landmarks(world_id: String, levels: Array) -> void:
 	if levels.is_empty():
 		return
@@ -2182,6 +2382,59 @@ func _build_world_landmarks(world_id: String, levels: Array) -> void:
 	var spaces: Array = lv0.get("spaces", [])
 	var c := _bounds.get_center()
 	match world_id:
+		"immeuble_aubel":
+			# Marquise vitrée d'entrée principale rue + enseigne Immeuble Aubel sur sortie A
+			for ex in lv0.get("exits", []):
+				if _s(ex, "id") == "A":
+					var seg: Array = ex.get("segment", [])
+					if seg.size() >= 2:
+						var ep := Vector2(float(seg[0][0]), float(seg[0][1]))
+						var eq := Vector2(float(seg[1][0]), float(seg[1][1]))
+						var mid := (ep + eq) * 0.5
+						var aw := maxf(ep.distance_to(eq) + 1.2, 4.4)
+						var canopy := _part(lm, _box(Vector3(aw, 0.10, 2.0)), _material("facade_glass"), Vector3(mid.x, 3.05, mid.y - 1.0))
+						canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						var fascia := _part(lm, _box(Vector3(aw + 0.16, 0.24, 0.14)), _material("mullion"), Vector3(mid.x, 3.12, mid.y - 2.0))
+						fascia.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						var sign_lbl := Label3D.new()
+						sign_lbl.text = "IMMEUBLE AUBEL · BUREAUX & LOGEMENTS"
+						sign_lbl.font_size = 40
+						sign_lbl.pixel_size = 0.0075
+						sign_lbl.modulate = Color("#fed7aa")
+						sign_lbl.outline_size = 8
+						sign_lbl.outline_modulate = Color("#1c1917")
+						sign_lbl.position = Vector3(mid.x, 3.12, mid.y - 2.10)
+						sign_lbl.rotation_degrees = Vector3(0, 180, 0)
+						lm.add_child(sign_lbl)
+			# Signalétique incendie verte suspendue aux intersections du couloir et du palier
+			var sign_tex := _load_tex(EXIT_SIGN_TEX)
+			var sign_spots := [Vector3(8.0, 2.65, 12.0), Vector3(18.0, 2.65, 12.0), Vector3(29.0, 2.65, 12.0)]
+			if levels.size() > 1:
+				var e1 := float((levels[1] as Dictionary).get("elevation", 3.4))
+				sign_spots.append(Vector3(18.5, e1 + 2.65, 16.0))
+			var exit_glow := _emissive(Color("#22c55e"), 1.35)
+			for sp_pos in sign_spots:
+				var box := _part(lm, _box(Vector3(0.92, 0.36, 0.12)), _material("mullion"), sp_pos)
+				box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var led := _part(lm, _box(Vector3(0.86, 0.06, 0.14)), exit_glow, sp_pos + Vector3(0, -0.17, 0))
+				led.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if sign_tex != null:
+					for side in [-1.0, 1.0]:
+						var ic := MeshInstance3D.new()
+						var qm := QuadMesh.new()
+						qm.size = Vector2(0.28, 0.28)
+						ic.mesh = qm
+						var im := StandardMaterial3D.new()
+						im.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+						im.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+						im.albedo_texture = sign_tex
+						im.albedo_color = Color("#dcfce7")
+						ic.material_override = im
+						ic.position = Vector3(-0.22 * side, 0.0, 0.07 * side)
+						if side < 0.0:
+							ic.rotation.y = PI
+						ic.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+						box.add_child(ic)
 		"mall_aubel":
 			# Verrière / puits de lumière ensoleillé au-dessus de l'atrium central
 			var sky_c := Vector3(25.0, 0.02, 16.0)
@@ -2653,7 +2906,7 @@ func _wall_with_gaps(parent: Node3D, a: Vector2, b: Vector2, exits: Array, h: fl
 			gaps.append([minf(t0, t1), maxf(t0, t1)])
 	gaps.sort_custom(func(x, y): return x[0] < y[0])
 	var cur := 0.0
-	var wm := _material("station_tile_white") if _world_theme == "station_aubel" else _material("museum_wall") if _world_theme == "museum_aubel" else _material("plaster")
+	var wm := _material("terracotta_brick") if _world_theme == "immeuble_aubel" else _material("station_tile_white") if _world_theme == "station_aubel" else _material("museum_wall") if _world_theme == "museum_aubel" else _material("plaster")
 	var metro_blue := _material("station_metro_blue") if _world_theme == "station_aubel" else null
 	for g in gaps:
 		var g0 := float(g[0])
@@ -2661,18 +2914,62 @@ func _wall_with_gaps(parent: Node3D, a: Vector2, b: Vector2, exits: Array, h: fl
 		if g0 - cur > 0.05:
 			var p0: Vector2 = a + dir * cur
 			var p1: Vector2 = a + dir * g0
-			parent.add_child(_box_between(p0, p1, h, WALL_T, wm, 0.0))
-			if metro_blue != null:
-				parent.add_child(_box_between(p0, p1, 0.55, WALL_T + 0.05, metro_blue, 1.85))
+			if _world_theme == "immeuble_aubel":
+				_build_windowed_brick_wall(parent, p0, p1, h, wm)
+			else:
+				parent.add_child(_box_between(p0, p1, h, WALL_T, wm, 0.0))
+				if metro_blue != null:
+					parent.add_child(_box_between(p0, p1, 0.55, WALL_T + 0.05, metro_blue, 1.85))
 		# linteau au-dessus de l'ouverture
 		if h > 3.0:
 			parent.add_child(_box_between(a + dir * g0, a + dir * g1, h - 3.0, WALL_T, wm, 3.0))
 		cur = maxf(cur, g1)
 	if l - cur > 0.05:
 		var p0: Vector2 = a + dir * cur
-		parent.add_child(_box_between(p0, b, h, WALL_T, wm, 0.0))
-		if metro_blue != null:
-			parent.add_child(_box_between(p0, b, 0.55, WALL_T + 0.05, metro_blue, 1.85))
+		if _world_theme == "immeuble_aubel":
+			_build_windowed_brick_wall(parent, p0, b, h, wm)
+		else:
+			parent.add_child(_box_between(p0, b, h, WALL_T, wm, 0.0))
+			if metro_blue != null:
+				parent.add_child(_box_between(p0, b, 0.55, WALL_T + 0.05, metro_blue, 1.85))
+
+
+func _build_windowed_brick_wall(parent: Node3D, p0: Vector2, p1: Vector2, h: float, brick_mat: Material) -> void:
+	var seg_l := p0.distance_to(p1)
+	if seg_l < 1.8 or h < 2.2:
+		parent.add_child(_box_between(p0, p1, h, WALL_T, brick_mat, 0.0))
+		return
+	var dir := (p1 - p0) / seg_l
+	var sill_h := 0.95
+	var head_h := maxf(h - 2.45, 0.55)
+	var win_h := maxf(h - sill_h - head_h, 0.6)
+	# allège basse en brique + bandeau linteau supérieur + corniche sombre
+	parent.add_child(_box_between(p0, p1, sill_h, WALL_T, brick_mat, 0.0))
+	parent.add_child(_box_between(p0, p1, head_h, WALL_T, brick_mat, sill_h + win_h))
+	parent.add_child(_box_between(p0, p1, 0.08, WALL_T + 0.04, _material("mullion"), h - 0.04))
+	# alternance trumeaux brique & baies vitrées architecturales
+	var bays := maxi(1, int(floor(seg_l / 3.8)))
+	var bay_l := seg_l / float(bays)
+	var pier_w := clampf(bay_l * 0.28, 0.65, 1.25)
+	var glass_mat := _material("facade_glass")
+	var mullion_mat := _material("mullion")
+	for bi in range(bays):
+		var t_start := float(bi) * bay_l
+		var t_end := float(bi + 1) * bay_l
+		var w0 := t_start + pier_w * 0.5
+		var w1 := t_end - pier_w * 0.5
+		if w0 > t_start + 0.05:
+			parent.add_child(_box_between(p0 + dir * t_start, p0 + dir * w0, win_h, WALL_T, brick_mat, sill_h))
+		if w1 - w0 > 0.45:
+			var wp0 := p0 + dir * w0
+			var wp1 := p0 + dir * w1
+			parent.add_child(_box_between(wp0, wp1, 0.07, WALL_T + 0.04, mullion_mat, sill_h))
+			parent.add_child(_box_between(wp0, wp1, 0.07, WALL_T + 0.04, mullion_mat, sill_h + win_h - 0.07))
+			var gp := _box_between(wp0, wp1, win_h - 0.14, 0.08, glass_mat, sill_h + 0.07)
+			gp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(gp)
+		if t_end > w1 + 0.05:
+			parent.add_child(_box_between(p0 + dir * w1, p0 + dir * t_end, win_h, WALL_T, brick_mat, sill_h))
 
 
 # --- issues -----------------------------------------------------------
@@ -2876,6 +3173,7 @@ func _apply_floor_mode() -> void:
 		var n: Dictionary = _level_nodes[lid]
 		var root: Node3D = n["root"]
 		var walls: Node3D = n["walls"]
+		var shell: Node3D = n.get("shell")
 		var furn: Node3D = n.get("furn")
 		var floors: Array = n.get("floors", [])
 		var labels: Array = n.get("labels", [])
@@ -2897,6 +3195,8 @@ func _apply_floor_mode() -> void:
 		root.visible = vis
 		walls.visible = not ghost_upper
 		walls.scale = Vector3(1, 1.0 if full else CUT_SCALE, 1)
+		if shell != null:
+			shell.visible = ghost_upper
 		if furn != null:
 			furn.visible = not ghost_upper
 		for fl in floors:
@@ -2973,6 +3273,16 @@ func _pbr(name: String, scale: float, triplanar: bool, tint: Color = Color.WHITE
 
 func _floor_material_for_space(sid: String, kind: String) -> StandardMaterial3D:
 	match _world_theme:
+		"immeuble_aubel":
+			if sid.contains("HALL") or kind == "hall":
+				return _pbr("marble_01", 1.0, false, Color(0.98, 0.95, 0.90))
+			if sid.contains("COULOIR") or kind in ["passage", "couloir"]:
+				return _pbr("interior_tiles", 1.0, false, Color(0.92, 0.90, 0.86))
+			if sid.contains("REUNION") or kind == "reunion":
+				return _pbr("Carpet016", 1.0, false, Color("#2c3a4b"))
+			if sid.contains("PALIER") or kind == "palier":
+				return _pbr("concrete_floor_01", 1.0, false, Color(0.84, 0.83, 0.81))
+			return _pbr("herringbone_parquet", 1.0, false, Color(0.92, 0.84, 0.72))
 		"mall_aubel":
 			if kind in ["hall", "atrium"]:
 				return _pbr("marble_01", 1.0, false, Color(1.0, 0.97, 0.92))
@@ -3015,6 +3325,32 @@ func _material(key: String) -> StandardMaterial3D:
 		return _mat_cache[k]
 	var m: StandardMaterial3D
 	match key:
+		"terracotta_brick":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#b85d3b")
+			m.roughness = 0.82
+		"terracotta_shell":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color(0.76, 0.39, 0.25, 0.22)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.72
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"facade_glass":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color(0.45, 0.70, 0.86, 0.42)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.metallic = 0.24
+			m.roughness = 0.08
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"drywall":
+			m = _pbr("white_plaster_02", 0.35, true, Color("#f2efe9"))
+		"door_frame":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#3b2f2a")
+			m.roughness = 0.46
+			m.metallic = 0.12
+		"desk_top":
+			m = _pbr("wooden_panels", 0.4, true, Color("#c9a57b"))
 		"plaster":
 			m = _pbr("white_plaster_02", 0.3, true, Color("#f4f1ea"))
 		"museum_wall":
@@ -3250,6 +3586,10 @@ func _clear_for_furniture(lv: Dictionary, pos: Vector2, exits: Array, portals: A
 
 
 func _furniture_kinds(space_kind: String) -> Array:
+	if space_kind in ["bureau", "reunion", "appart"]:
+		return ["planter", "shelf", "trash", "bench"]
+	if space_kind in ["palier", "couloir"]:
+		return ["planter", "trash", "bench"]
 	if space_kind in ["passage", "galerie", "gallery", "musee"]:
 		return ["bench", "plinth", "trash", "shelf"]
 	if space_kind in ["boutique", "shop"]:
@@ -3520,6 +3860,12 @@ func _make_actor(aid: String, archetype: String) -> Actor:
 	a.aid = aid
 	a.archetype = archetype
 	a.name = "Actor_%s" % aid
+	var salt := 0
+	for ch in aid.to_utf8_buffer():
+		salt = (salt * 31 + int(ch)) % 1000003
+	a.anim_offset = float(salt % 97) / 97.0
+	a.speed_jitter = 0.93 + 0.14 * (float((salt * 13) % 100) / 100.0)
+	a.phase = a.anim_offset * TAU
 	a.body = Node3D.new()
 	a.add_child(a.body)
 	var path := _model_for(archetype, aid)
@@ -4153,6 +4499,12 @@ func _build_hud() -> void:
 	row.add_child(badge)
 	_stats_lbl = _label("t 0 · 0:00 · 0/0", 12, INK)
 	row.add_child(_stats_lbl)
+	_llm_badge = PanelContainer.new()
+	_llm_badge.name = "LlmStatusBadge"
+	_llm_badge.add_theme_stylebox_override("panel", _style(Color(0.08, 0.12, 0.18, 0.90), SLATE, 5.0))
+	_llm_badge_lbl = _label("⚙ Règles", 11, DIM)
+	_llm_badge.add_child(_llm_badge_lbl)
+	row.add_child(_llm_badge)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
@@ -4531,7 +4883,7 @@ func _build_lobby(root: Control) -> void:
 	backdrop.add_child(center)
 
 	var modal := _panel()
-	modal.custom_minimum_size = Vector2(900, 560)
+	modal.custom_minimum_size = Vector2(920, 620)
 	modal.add_theme_stylebox_override("panel", _style(Color(0.045, 0.072, 0.118, 0.94), CYAN, 16.0))
 	center.add_child(modal)
 
@@ -4567,16 +4919,19 @@ func _build_lobby(root: Control) -> void:
 	_lobby_tab_sessions.pressed.connect(func(): _set_lobby_tab("sessions"))
 	tabs.add_child(_lobby_tab_sessions)
 
-	# onglet 1 : grille 2×2 des 4 cartes mondes
+	# onglet 1 : grille 2 colonnes des cartes mondes (défilable pour 5+ mondes)
 	_lobby_worlds_wrap = VBoxContainer.new()
 	_lobby_worlds_wrap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_child(_lobby_worlds_wrap)
+	var wscroll := ScrollContainer.new()
+	wscroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_lobby_worlds_wrap.add_child(wscroll)
 	_lobby_grid = GridContainer.new()
 	_lobby_grid.columns = 2
+	_lobby_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lobby_grid.add_theme_constant_override("h_separation", 14)
 	_lobby_grid.add_theme_constant_override("v_separation", 14)
-	_lobby_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_lobby_worlds_wrap.add_child(_lobby_grid)
+	wscroll.add_child(_lobby_grid)
 
 	# onglet 2 : sessions sauvegardées dans le Lobby
 	var lscroll := ScrollContainer.new()
@@ -4635,7 +4990,7 @@ func set_lobby_visible(vis: bool) -> void:
 
 
 func _merged_lobby_worlds() -> Array:
-	var preferred := ["mall_aubel", "museum_aubel", "station_aubel", "conference_aubel"]
+	var preferred := ["immeuble_aubel", "mall_aubel", "museum_aubel", "station_aubel", "conference_aubel"]
 	var by_id: Dictionary = {}
 	for wid in _local_worlds:
 		var lw: Dictionary = _local_worlds[wid]
@@ -4693,6 +5048,8 @@ func _refresh_lobby() -> void:
 		_lobby_status_lbl.add_theme_color_override("font_color", GREEN if is_live else Color("#a5f3fc"))
 	if _lobby_btn != null:
 		_lobby_btn.text = "Mondes (%d)" % maxi(worlds.size(), 1)
+	if _lobby_tab_worlds != null:
+		_lobby_tab_worlds.text = "🏛 Lieux (%d)" % maxi(worlds.size(), 1)
 	for w in worlds:
 		var wid := str(w["id"])
 		var meta: Dictionary = WORLD_META.get(wid, {})
@@ -4904,8 +5261,39 @@ func _esc(t: String) -> String:
 	return t.replace("[", "[lb]")
 
 
+func _refresh_llm_badge() -> void:
+	if _llm_badge == null or _llm_badge_lbl == null:
+		return
+	if _llm_live_count > 0 and _llm_fallback_count == 0:
+		_llm_badge.add_theme_stylebox_override("panel", _style(Color(0.04, 0.24, 0.14, 0.94), GREEN, 5.0))
+		_llm_badge_lbl.add_theme_color_override("font_color", Color("#bbf7d0"))
+		_llm_badge_lbl.text = "● IA LLM active (%d)" % _llm_live_count
+	elif _policy in ["llm", "hybrid"] and _llm_fallback_count > 0 and _llm_live_count == 0:
+		_llm_badge.add_theme_stylebox_override("panel", _style(Color(0.30, 0.18, 0.03, 0.94), WARN, 5.0))
+		_llm_badge_lbl.add_theme_color_override("font_color", Color("#fde68a"))
+		_llm_badge_lbl.text = "⚠ Repli Règles (LLM 8081 hors-ligne · %d)" % _llm_fallback_count
+	elif _llm_live_count > 0 and _llm_fallback_count > 0:
+		if _llm_fallback_count > _llm_live_count:
+			_llm_badge.add_theme_stylebox_override("panel", _style(Color(0.30, 0.18, 0.03, 0.94), WARN, 5.0))
+			_llm_badge_lbl.add_theme_color_override("font_color", Color("#fde68a"))
+			_llm_badge_lbl.text = "⚠ Repli Règles (LLM 8081 hors-ligne · %d/%d)" % [_llm_fallback_count, _llm_live_count + _llm_fallback_count]
+		else:
+			_llm_badge.add_theme_stylebox_override("panel", _style(Color(0.04, 0.24, 0.14, 0.94), GREEN, 5.0))
+			_llm_badge_lbl.add_theme_color_override("font_color", Color("#bbf7d0"))
+			_llm_badge_lbl.text = "● IA LLM active (%d · repli %d)" % [_llm_live_count, _llm_fallback_count]
+	elif _policy in ["llm", "hybrid"]:
+		_llm_badge.add_theme_stylebox_override("panel", _style(Color(0.06, 0.16, 0.24, 0.92), CYAN, 5.0))
+		_llm_badge_lbl.add_theme_color_override("font_color", Color("#a5f3fc"))
+		_llm_badge_lbl.text = "IA %s (en attente)" % _policy
+	else:
+		_llm_badge.add_theme_stylebox_override("panel", _style(Color(0.08, 0.12, 0.18, 0.90), SLATE, 5.0))
+		_llm_badge_lbl.add_theme_color_override("font_color", DIM)
+		_llm_badge_lbl.text = "⚙ Démo" if _demo else "⚙ Règles"
+
+
 func _update_hud(now: float) -> void:
 	_status_lbl.text = (_status + " · PAUSE") if _paused else _status
+	_refresh_llm_badge()
 	var alive := _actors.size() - _count_evacuated()
 	var tot := maxi(_total_agents, _actors.size())
 	var secs := int(_tick * 2)

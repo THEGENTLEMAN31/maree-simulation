@@ -225,6 +225,8 @@ def test_v3_serve_build_simulation_mall_l0_et_l1() -> None:
 
     sim_l0, tl_l0 = v3_serve.build_simulation(level="L0", ticks=12)
     assert len(sim_l0.scene.instances) == 60
+    assert sim_l0.tick_seconds == 0.6
+    assert sim_l0.physics_steps_per_tick == 12
     assert len(tl_l0) == 13
     assert tl_l0[8].smoke is True
     assert tl_l0[8].hazard_origin == (23.0, 7.0)
@@ -1054,6 +1056,258 @@ def test_live_ws_restart_after_end_restarts_from_tick_zero(tmp_path: Path) -> No
     assert any(f.get("type") == "hello" for f in post_frames)
     assert any(f.get("type") == "world" for f in post_frames)
     assert post_frames[-1]["type"] == "end"
+
+
+def test_close_exit_blocks_all_evacuations_through_closed_exit_and_ws_e2e() -> None:
+    """Invariant dur : après close_exit('A'), ZÉRO agent ne peut évacuer par A."""
+    import math
+
+    world = load(MALL_PATH)
+    lvl = world.level("L0")
+    exit_a = next(e for e in lvl.exits if e.id == "A")
+    exit_a_mid = (
+        (exit_a.segment[0][0] + exit_a.segment[1][0]) / 2.0,
+        (exit_a.segment[0][1] + exit_a.segment[1][1]) / 2.0,
+    )
+
+    # 1) Test direct : 4 visiteurs qui ne connaissent QUE A, placés près de A
+    graph = NavigationGraph(world)
+    art = build_sim_artifact(world, graph, np.random.default_rng(7), spawn_per_space=6)
+    physics = JuPedSimCrowd(
+        walkable=art.levels["L0"].walkable,
+        exits={e.id: e.segment for e in lvl.exits},
+        seed=7,
+    )
+    sim = Simulation(
+        seed=7,
+        policy=PolicyName.RULES,
+        run_id="close_exit_hard_invariant",
+        speaking=False,
+        physics=physics,
+        physics_steps_per_tick=12,
+        tick_seconds=0.6,
+    ).build(world)
+    sim.spawn("visiteur", 6, frozenset({"A"}), level="L0")
+    # Ferme A dès t=1 pendant que la fumée pousse vers A à t=0
+    steps = [Timestep(t, smoke=(t == 0), closed_exits=("A",) if t == 1 else ()) for t in range(30)]
+    sim.run(steps)
+    assert len(sim._evacuated) == 0, f"Aucun agent ne doit sortir par A fermée, sortis={sim._evacuated}"
+
+    # 2) Test WebSocket E2E : smoke + inject close_exit("A"), des agents mixtes
+    async def ws_scenario() -> tuple[list[dict[str, object]], tuple[float, float]]:
+        from maree.v3.api.server import build_simulation
+
+        sim_ws, _ = build_simulation(
+            world_spec="hall_3",
+            level="L0",
+            n_agents=16,
+            ticks=25,
+            tick_seconds=0.6,
+            policy="rules",
+            seed=7,
+            smoke_tick=0,
+        )
+        assert sim_ws.world is not None
+        h_a = next(e for e in sim_ws.world.level("L0").exits if e.id == "A")
+        h_a_mid = (
+            (h_a.segment[0][0] + h_a.segment[1][0]) / 2.0,
+            (h_a.segment[0][1] + h_a.segment[1][1]) / 2.0,
+        )
+        steps_ws = [Timestep(t, smoke=(t == 0)) for t in range(25)]
+        server = asyncio.create_task(
+            serve_simulation(
+                sim_ws,
+                steps_ws,
+                port=8905,
+                tick_ms=5.0,
+                wait_client=True,
+                hold_s=0.2,
+            )
+        )
+        await asyncio.sleep(0.25)
+
+        from websockets.asyncio.client import connect
+
+        frames: list[dict[str, object]] = []
+        sent_close = False
+        async with connect("ws://127.0.0.1:8905") as ws:
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=20))
+                frames.append(fr)
+                if fr.get("type") == "snapshot" and not sent_close and int(fr["tick"]) >= 2:
+                    await ws.send(json.dumps({"type": "inject", "kind": "close_exit", "exit": "A"}))
+                    sent_close = True
+                if fr.get("type") == "end":
+                    break
+        await asyncio.wait_for(server, timeout=10)
+        return frames, h_a_mid
+
+    frames, h_a_mid = asyncio.run(ws_scenario())
+    close_tick: int | None = None
+    last_pos: dict[str, tuple[float, float]] = {}
+    evacuated_after_close: list[tuple[str, tuple[float, float]]] = []
+    for fr in frames:
+        if fr.get("type") == "hazard" and fr.get("source") == "exit_closed" and fr.get("exit") == "A":
+            close_tick = int(fr.get("t_trait") or fr.get("tick") or 0)
+        elif fr.get("type") == "snapshot":
+            agents_map = fr.get("agents")
+            if isinstance(agents_map, dict):
+                for raw_uid, coords in agents_map.items():
+                    if isinstance(coords, list) and len(coords) == 2:
+                        last_pos[f"A{int(raw_uid):02d}"] = (float(coords[0]), float(coords[1]))
+        elif fr.get("type") == "evacuated" and close_tick is not None:
+            ev_tick = int(fr.get("t_trait") or fr.get("tick") or 0)
+            if ev_tick >= close_tick:
+                agent_name = str(fr.get("agent"))
+                if agent_name in last_pos:
+                    evacuated_after_close.append((agent_name, last_pos[agent_name]))
+
+    assert close_tick is not None, "close_exit('A') doit émettre une trame hazard"
+    for agent_name, pos in evacuated_after_close:
+        dist_a = math.dist(pos, h_a_mid)
+        assert dist_a > 2.5, (
+            f"{agent_name} a évacué trop près de la sortie A fermée (pos={pos}, dist={dist_a:.2f}m)"
+        )
+    # Vérifie que la sortie A du mall est aussi bien référencée (évite variable inutilisée)
+    assert exit_a_mid[0] > 0.0
+
+
+def test_live_ws_restart_increments_seed_for_varied_runs() -> None:
+    """Chaque Restart incrémente la graine et produit une foule distincte."""
+
+    async def scenario() -> tuple[list[dict[str, object]], list[dict[str, object]]]:
+        from maree.v3.api.server import build_simulation
+
+        sim, steps = build_simulation(
+            world_spec="hall_3",
+            level="L0",
+            n_agents=10,
+            ticks=4,
+            tick_seconds=0.6,
+            policy="rules",
+            seed=7,
+        )
+        server = asyncio.create_task(
+            serve_simulation(
+                sim,
+                steps,
+                port=8906,
+                tick_ms=10.0,
+                wait_client=True,
+                hold_s=0.3,
+            )
+        )
+        await asyncio.sleep(0.25)
+
+        from websockets.asyncio.client import connect
+
+        first_snaps: list[dict[str, object]] = []
+        second_snaps: list[dict[str, object]] = []
+        run_ids: list[str] = []
+        async with connect("ws://127.0.0.1:8906") as ws:
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+                if fr.get("type") == "hello":
+                    run_ids.append(str(fr.get("run_id")))
+                elif fr.get("type") == "snapshot":
+                    first_snaps.append(fr)
+                elif fr.get("type") == "end":
+                    break
+
+            await ws.send(json.dumps({"type": "restart"}))
+            restarted = False
+            while True:
+                fr = json.loads(await asyncio.wait_for(ws.recv(), timeout=15))
+                if (
+                    fr.get("type") == "ack"
+                    and isinstance(fr.get("queued"), dict)
+                    and fr["queued"].get("kind") == "restart"
+                ):
+                    restarted = True
+                    continue
+                if restarted and fr.get("type") == "hello":
+                    run_ids.append(str(fr.get("run_id")))
+                elif restarted and fr.get("type") == "snapshot":
+                    second_snaps.append(fr)
+                elif restarted and fr.get("type") == "end":
+                    break
+
+        await asyncio.wait_for(server, timeout=10)
+        assert len(run_ids) >= 2 and run_ids[0] != run_ids[-1], run_ids
+        assert run_ids[0].endswith("_s7") and run_ids[-1].endswith("_s8"), run_ids
+        return first_snaps, second_snaps
+
+    first_snaps, second_snaps = asyncio.run(scenario())
+    assert first_snaps and second_snaps
+    assert first_snaps[0]["agents"] != second_snaps[0]["agents"]
+
+
+def test_build_simulation_wires_real_http_llm_without_fallback() -> None:
+    """build_simulation(policy='llm') câble MAREE_LLM_URL et produit fallback=False."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    from maree.v3.agents import catalog
+    from maree.v3.api.server import build_simulation
+
+    received_paths: list[str] = []
+
+    class _MockOpenAIHandler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            received_paths.append(self.path)
+            length = int(self.headers.get("Content-Length", "0"))
+            _ = self.rfile.read(length)
+            body = json.dumps({
+                "id": "chatcmpl-test",
+                "object": "chat.completion",
+                "choices": [{
+                    "index": 0,
+                    "message": {
+                        "role": "assistant",
+                        "content": '{"action": "evacuer", "cible": "A", "confiance": 0.9}',
+                    },
+                    "finish_reason": "stop",
+                }],
+                "usage": {"prompt_tokens": 12, "completion_tokens": 8, "total_tokens": 20},
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    httpd = HTTPServer(("127.0.0.1", 0), _MockOpenAIHandler)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+
+    prev_providers = dict(catalog._PROVIDERS)
+    try:
+        catalog._PROVIDERS.clear()
+        sim, steps = build_simulation(
+            world_spec="hall_3",
+            level="L0",
+            n_agents=4,
+            ticks=2,
+            tick_seconds=0.6,
+            policy="llm",
+            seed=7,
+            smoke_tick=1,
+            llm_url=f"http://127.0.0.1:{port}/v1",
+        )
+        sim.run(steps)
+        assert received_paths, "Le client HTTP réel doit appeler /v1/chat/completions"
+        assert sim.log.rows, "Des décisions LLM doivent être journalisées"
+        assert all(row.llm_ok is True for row in sim.log.rows), sim.log.rows
+        assert all(row.fallback is False for row in sim.log.rows), sim.log.rows
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        catalog._PROVIDERS.clear()
+        catalog._PROVIDERS.update(prev_providers)
 
 
 

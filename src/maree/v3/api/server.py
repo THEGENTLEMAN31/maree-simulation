@@ -24,10 +24,12 @@ import json
 import math
 import os
 import re
+import socket
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import numpy as np
 
@@ -241,16 +243,74 @@ def _physics(world: WorldSpec, level_id: str, seed: int) -> JuPedSimCrowd:
     )
 
 
+def _ensure_llm_providers(llm_url: str | None = None) -> None:
+    """Garantit le câblage de ``llamacpp`` (et ``llamacpp-small``) vers ``MAREE_LLM_URL``."""
+    from maree.v3.adapters.chat_openai import OpenAICompatibleChat
+    from maree.v3.adapters.chat_stub import StubChat
+    from maree.v3.agents import catalog
+
+    resolved_url = llm_url or os.environ.get("MAREE_LLM_URL", "http://127.0.0.1:8081/v1")
+    try:
+        existing_big = catalog.provider("llamacpp")
+    except KeyError:
+        existing_big = None
+    if existing_big is None or (
+        isinstance(existing_big, OpenAICompatibleChat)
+        and existing_big._base_url != resolved_url
+    ):
+        catalog.register_provider("llamacpp", OpenAICompatibleChat(base_url=resolved_url))
+
+    small_url = os.environ.get("MAREE_LLM_SMALL_URL", "http://127.0.0.1:8082/v1")
+    try:
+        existing_small = catalog.provider("llamacpp-small")
+    except KeyError:
+        existing_small = None
+    if existing_small is None or (
+        isinstance(existing_small, OpenAICompatibleChat)
+        and existing_small._base_url != small_url
+    ):
+        catalog.register_provider("llamacpp-small", OpenAICompatibleChat(base_url=small_url))
+
+    try:
+        catalog.provider("stub")
+    except KeyError:
+        catalog.register_provider("stub", StubChat())
+
+
+def _small_tier_available() -> bool:
+    """Vrai si un fournisseur ``llamacpp-small`` est joignable (stub ou serveur 8082)."""
+    from maree.v3.adapters.chat_openai import OpenAICompatibleChat
+    from maree.v3.agents import catalog
+
+    try:
+        prov = catalog.provider("llamacpp-small")
+    except KeyError:
+        return False
+    if not isinstance(prov, OpenAICompatibleChat):
+        return True
+    if os.environ.get("MAREE_LLM_SMALL_URL"):
+        return True
+    parsed = urlparse(prov._base_url)
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        with socket.create_connection((host, port), timeout=0.05):
+            return True
+    except OSError:
+        return False
+
+
 def build_simulation(
     *,
     world_spec: str = DEFAULT_WORLD,
     level: str = "L0",
     n_agents: int = 60,
     ticks: int = 60,
-    tick_seconds: float = 2.0,
+    tick_seconds: float = 0.6,
     policy: str | PolicyName = "rules",
     seed: int = 7,
     smoke_tick: int = DEFAULT_SMOKE_TICK,
+    llm_url: str | None = None,
 ) -> tuple[Simulation, list[Timestep]]:
     """Construit une simulation et sa timeline d'événements pour le serveur."""
     world = load_world(world_spec)
@@ -267,6 +327,12 @@ def build_simulation(
         else (policy if isinstance(policy, PolicyName) else PolicyName.RULES)
     )
     pol_str = getattr(pol, "value", str(pol))
+
+    agent_alias: str | None = None
+    if pol in (PolicyName.LLM, PolicyName.HYBRID):
+        _ensure_llm_providers(llm_url)
+        if not _small_tier_available():
+            agent_alias = "decision"
 
     sim = Simulation(
         seed=seed,
@@ -285,7 +351,7 @@ def build_simulation(
         if count <= 0:
             continue
         known = all_exits if archetype in ("habitue", "agent_de_securite") else main_exits
-        sim.spawn(archetype, count, known, level=level)
+        sim.spawn(archetype, count, known, llm_alias=agent_alias, level=level)
 
     origin = _hazard_origin(world, level)
     timeline = [
@@ -865,7 +931,7 @@ async def serve_simulation(
         default=60,
     )
     current_seed = int(getattr(sim, "seed", 7))
-    current_tick_seconds = float(getattr(sim, "tick_seconds", 2.0))
+    current_tick_seconds = float(getattr(sim, "tick_seconds", 0.6))
 
     async def _wait_if_paused() -> None:
         while broadcaster.paused:
@@ -1042,6 +1108,7 @@ async def serve_simulation(
                     req_level = current_level
                     n_agents_val = current_n_agents
                     policy_arg = current_policy
+                    req_seed = current_seed + 1
                 else:
                     world_id = str(cmd.get("world") or cmd.get("world_id"))
                     req_level = str(cmd.get("level") or "L0")
@@ -1053,6 +1120,7 @@ async def serve_simulation(
                         if req_policy is not None
                         else current_policy
                     )
+                    req_seed = current_seed
 
                 try:
                     if world_builder is not None:
@@ -1070,7 +1138,7 @@ async def serve_simulation(
                             policy=policy_arg,
                             ticks=current_ticks,
                             tick_seconds=current_tick_seconds,
-                            seed=current_seed,
+                            seed=req_seed,
                         )
                 except Exception as exc:
                     err_code = "restart_failed" if cmd_type == "restart" else "switch_world_failed"
@@ -1082,6 +1150,7 @@ async def serve_simulation(
 
                 current_sim = new_sim
                 current_timesteps = new_steps
+                current_seed = req_seed
                 broadcaster.sim = new_sim
                 broadcaster.set_paused(False)
                 broadcaster.exit_replay()
