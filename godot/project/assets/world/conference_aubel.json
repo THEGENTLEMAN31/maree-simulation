@@ -1,0 +1,443 @@
+{
+  "id": "conference_aubel",
+  "version": 3,
+  "schema": "3.0.0",
+  "units": "m",
+  "levels": [
+    {
+      "id": "L0",
+      "name": "Foyer & Grand Auditorium",
+      "elevation": 0.0,
+      "height": 5.2,
+      "outline": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          46.0,
+          0.0
+        ],
+        [
+          46.0,
+          30.0
+        ],
+        [
+          0.0,
+          30.0
+        ]
+      ],
+      "holes": [],
+      "spaces": [
+        {
+          "id": "S_FOYER",
+          "kind": "entree",
+          "polygon": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              16.0,
+              0.0
+            ],
+            [
+              16.0,
+              30.0
+            ],
+            [
+              0.0,
+              30.0
+            ]
+          ],
+          "occupancy": 140.0
+        },
+        {
+          "id": "S_AUDITORIUM",
+          "kind": "hall",
+          "polygon": [
+            [
+              16.0,
+              0.0
+            ],
+            [
+              46.0,
+              0.0
+            ],
+            [
+              46.0,
+              22.0
+            ],
+            [
+              16.0,
+              22.0
+            ]
+          ],
+          "occupancy": 220.0
+        },
+        {
+          "id": "S_COULOIR",
+          "kind": "galerie",
+          "polygon": [
+            [
+              16.0,
+              22.0
+            ],
+            [
+              46.0,
+              22.0
+            ],
+            [
+              46.0,
+              30.0
+            ],
+            [
+              16.0,
+              30.0
+            ]
+          ],
+          "occupancy": 70.0
+        }
+      ],
+      "portals": [
+        {
+          "id": "P_FOYER_AUDITORIUM",
+          "between": [
+            "S_FOYER",
+            "S_AUDITORIUM"
+          ],
+          "segment": [
+            [
+              16.0,
+              9.0
+            ],
+            [
+              16.0,
+              13.0
+            ]
+          ],
+          "width": 4.0
+        },
+        {
+          "id": "P_FOYER_COULOIR",
+          "between": [
+            "S_FOYER",
+            "S_COULOIR"
+          ],
+          "segment": [
+            [
+              16.0,
+              24.5
+            ],
+            [
+              16.0,
+              27.5
+            ]
+          ],
+          "width": 3.0
+        },
+        {
+          "id": "P_AUDITORIUM_COULOIR",
+          "between": [
+            "S_AUDITORIUM",
+            "S_COULOIR"
+          ],
+          "segment": [
+            [
+              28.0,
+              22.0
+            ],
+            [
+              32.0,
+              22.0
+            ]
+          ],
+          "width": 4.0
+        }
+      ],
+      "exits": [
+        {
+          "id": "A",
+          "segment": [
+            [
+              5.0,
+              0.0
+            ],
+            [
+              11.0,
+              0.0
+            ]
+          ],
+          "width": 6.0,
+          "to": "outside"
+        },
+        {
+          "id": "B",
+          "segment": [
+            [
+              0.0,
+              13.5
+            ],
+            [
+              0.0,
+              16.5
+            ]
+          ],
+          "width": 3.0,
+          "to": "outside"
+        },
+        {
+          "id": "C",
+          "segment": [
+            [
+              46.0,
+              10.0
+            ],
+            [
+              46.0,
+              12.0
+            ]
+          ],
+          "width": 2.0,
+          "to": "outside"
+        },
+        {
+          "id": "D",
+          "segment": [
+            [
+              29.0,
+              30.0
+            ],
+            [
+              31.5,
+              30.0
+            ]
+          ],
+          "width": 2.5,
+          "to": "outside"
+        }
+      ],
+      "obstacles": [
+        {
+          "id": "O_ACCUEIL_CONF",
+          "polygon": [
+            [
+              5.0,
+              19.0
+            ],
+            [
+              11.0,
+              19.0
+            ],
+            [
+              11.0,
+              22.0
+            ],
+            [
+              5.0,
+              22.0
+            ]
+          ],
+          "height": 1.2,
+          "kind": "desk"
+        },
+        {
+          "id": "O_KIOSQUE_CAFE",
+          "polygon": [
+            [
+              5.0,
+              7.0
+            ],
+            [
+              10.0,
+              7.0
+            ],
+            [
+              10.0,
+              11.0
+            ],
+            [
+              5.0,
+              11.0
+            ]
+          ],
+          "height": 2.4,
+          "kind": "kiosque"
+        },
+        {
+          "id": "O_GRADINS_SO",
+          "polygon": [
+            [
+              25.0,
+              3.5
+            ],
+            [
+              31.0,
+              3.5
+            ],
+            [
+              31.0,
+              8.5
+            ],
+            [
+              25.0,
+              8.5
+            ]
+          ],
+          "height": 0.9,
+          "kind": "banc"
+        },
+        {
+          "id": "O_GRADINS_NO",
+          "polygon": [
+            [
+              25.0,
+              13.5
+            ],
+            [
+              31.0,
+              13.5
+            ],
+            [
+              31.0,
+              18.5
+            ],
+            [
+              25.0,
+              18.5
+            ]
+          ],
+          "height": 0.9,
+          "kind": "banc"
+        },
+        {
+          "id": "O_GRADINS_SE",
+          "polygon": [
+            [
+              33.0,
+              4.0
+            ],
+            [
+              37.0,
+              4.0
+            ],
+            [
+              37.0,
+              8.5
+            ],
+            [
+              33.0,
+              8.5
+            ]
+          ],
+          "height": 0.8,
+          "kind": "banc"
+        },
+        {
+          "id": "O_GRADINS_NE",
+          "polygon": [
+            [
+              33.0,
+              13.5
+            ],
+            [
+              37.0,
+              13.5
+            ],
+            [
+              37.0,
+              18.0
+            ],
+            [
+              33.0,
+              18.0
+            ]
+          ],
+          "height": 0.8,
+          "kind": "banc"
+        },
+        {
+          "id": "O_SCENE",
+          "polygon": [
+            [
+              39.5,
+              5.5
+            ],
+            [
+              43.0,
+              5.5
+            ],
+            [
+              43.0,
+              16.5
+            ],
+            [
+              39.5,
+              16.5
+            ]
+          ],
+          "height": 1.1,
+          "kind": "socle"
+        },
+        {
+          "id": "O_STAND_EXPO_1",
+          "polygon": [
+            [
+              20.0,
+              24.5
+            ],
+            [
+              25.0,
+              24.5
+            ],
+            [
+              25.0,
+              27.0
+            ],
+            [
+              20.0,
+              27.0
+            ]
+          ],
+          "height": 2.2,
+          "kind": "vitrine"
+        },
+        {
+          "id": "O_STAND_EXPO_2",
+          "polygon": [
+            [
+              35.0,
+              24.5
+            ],
+            [
+              40.0,
+              24.5
+            ],
+            [
+              40.0,
+              27.0
+            ],
+            [
+              35.0,
+              27.0
+            ]
+          ],
+          "height": 2.2,
+          "kind": "vitrine"
+        }
+      ]
+    }
+  ],
+  "vertical": [],
+  "hazards": [
+    {
+      "id": "F_SCENE",
+      "kind": "fire",
+      "level": "L0",
+      "position": [
+        38.5,
+        11.0
+      ]
+    }
+  ]
+}

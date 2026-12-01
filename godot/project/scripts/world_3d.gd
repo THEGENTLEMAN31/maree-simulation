@@ -35,22 +35,87 @@ const GREEN := Color("#22c55e")
 
 const BANNER_S := 9.0
 const HEARING_R := 8.0
-const HUMAN_H := 1.7
-const WALL_T := 0.3
-const CUT_SCALE := 0.28
+const HUMAN_H := 1.72
+const WALL_T := 0.28
+const CUT_SCALE := 0.34
 
 const KIND_TEX := {
 	"hall": "marble_01", "atrium": "marble_01", "rotonde": "marble_01",
+	"foyer": "marble_01", "concourse": "interior_tiles", "quai": "concrete_floor_01",
 	"entree": "interior_tiles", "passage": "interior_tiles", "food": "interior_tiles",
 	"galerie": "herringbone_parquet", "gallery": "herringbone_parquet",
-	"musee": "herringbone_parquet", "boutique": "Carpet016", "shop": "Carpet016",
+	"musee": "herringbone_parquet", "auditorium": "Carpet016",
+	"boutique": "Carpet016", "shop": "Carpet016",
 }
 const POLY_HAVEN := "res://assets/textures/poly_haven/"
 const AMBIENT := "res://assets/textures/ambientcg/"
-const CHAR_DIR := "res://assets/models/kenney/mini-characters/"
-const BENCH_GLTF := "res://assets/models/poly_haven/painted_wooden_bench_1k/painted_wooden_bench_1k.gltf"
+const CHAR_DIR := "res://assets/models/characters/"
+const CHAR_FALLBACK_DIR := "res://assets/models/kenney/mini-characters/"
+const EXIT_SIGN_TEX := "res://assets/signage/kenney_game_icons/exit.png"
+const FURNITURE_MODELS := {
+	"bench": [
+		"res://assets/models/poly_haven/painted_wooden_bench_1k/painted_wooden_bench_1k.gltf",
+		"res://assets/models/poly_haven/painted_wooden_bench_1k/painted_wooden_bench_1k.glb",
+	],
+	"planter": [
+		"res://assets/models/poly_haven/planter_box_02_1k/planter_box_02_1k.gltf",
+		"res://assets/models/poly_haven/planter_box_02_1k/planter_box_02_1k.glb",
+	],
+	"trash": [
+		"res://assets/models/poly_haven/metal_trash_can_1k/metal_trash_can_1k.gltf",
+		"res://assets/models/poly_haven/metal_trash_can_1k/metal_trash_can_1k.glb",
+	],
+	"shelf": [
+		"res://assets/models/poly_haven/wooden_display_shelves_01_1k/wooden_display_shelves_01_1k.gltf",
+		"res://assets/models/poly_haven/wooden_display_shelves_01_1k/wooden_display_shelves_01_1k.glb",
+	],
+}
+const FURNITURE_HEIGHT := {
+	"bench": 0.86,
+	"planter": 0.92,
+	"trash": 0.82,
+	"shelf": 1.85,
+}
+const WORLD_META := {
+	"mall_aubel": {
+		"title": "Mall Aubel",
+		"badge": "2 ÉTAGES · ATRIUM",
+		"desc": "Galerie commerciale à 2 niveaux, atrium central, boutiques vitrées et 5 issues.",
+		"accent": "#38bdf8",
+	},
+	"museum_aubel": {
+		"title": "Musée Aubel",
+		"badge": "GALERIE · GOULOT",
+		"desc": "Hall d'entrée, galerie étroite et rotonde des sculptures avec 3 issues asymétriques.",
+		"accent": "#f59e0b",
+	},
+	"station_aubel": {
+		"title": "Gare / Métro Aubel",
+		"badge": "TRANSIT · PORTIQUES",
+		"desc": "Grand hall de gare, îlots de portiques de contrôle et flux d'évacuation rapide.",
+		"accent": "#34d399",
+	},
+	"conference_aubel": {
+		"title": "Centre de Conférences",
+		"badge": "AUDITORIUM · FOYER",
+		"desc": "Grand auditorium, foyer d'accueil vitré et dégagements latéraux.",
+		"accent": "#a78bfa",
+	},
+}
 const ARCHETYPE_MODEL := {
 	"visiteur": 0, "habitue": 1, "famille": 2, "agent_de_securite": 3,
+}
+const ARCHETYPE_QUATERNIUS := {
+	"agent_de_securite": ["quaternius_worker_m.glb"],
+	"habitue": ["quaternius_suit_m.glb", "quaternius_suit_f.glb"],
+	"famille": ["quaternius_casual_f.glb", "quaternius_casual_m.glb"],
+	"visiteur": ["quaternius_casual_m.glb", "quaternius_casual_f.glb", "quaternius_suit_f.glb", "quaternius_suit_m.glb"],
+}
+const ARCHETYPE_TINT := {
+	"visiteur": Color("#64748b"),
+	"habitue": Color("#2563eb"),
+	"famille": Color("#9333ea"),
+	"agent_de_securite": Color("#facc15"),
 }
 
 
@@ -175,9 +240,11 @@ var _dossier_t := 0.0
 
 # --- monde 3D ---------------------------------------------------------
 var _world_root: Node3D
+var _exterior_root: Node3D
 var _actor_root: Node3D
 var _fx_root: Node3D
-var _level_nodes: Dictionary = {}     # lid -> {root, walls, elev, height}
+var _env: Environment
+var _level_nodes: Dictionary = {}     # lid -> {root, walls, furn, floors, rails, elev, height}
 var _level_order: Array = []
 var _exit_nodes: Dictionary = {}      # eid -> {mats, label, badge_mat, center, level}
 var _exit_center: Dictionary = {}     # eid -> Vector3
@@ -204,13 +271,13 @@ var _sun: DirectionalLight3D
 var _cam: Camera3D
 var _cam_mode := "free"               # free | follow
 var _target := Vector3(24, 0, 16)
-var _dist := 60.0
-var _yaw := 0.0
-var _pitch := 0.9
+var _dist := 38.0
+var _yaw := 0.12
+var _pitch := 0.62
 var _d_target := Vector3(24, 0, 16)
-var _d_dist := 60.0
-var _d_yaw := 0.0
-var _d_pitch := 0.9
+var _d_dist := 38.0
+var _d_yaw := 0.12
+var _d_pitch := 0.62
 var _follow_off := 0.45
 var _rmb := false
 var _mmb := false
@@ -218,8 +285,9 @@ var _mmb := false
 # --- démo ---------------------------------------------------------------
 var _demo_agents: Array = []
 var _demo_t := 0.0
+var _local_worlds: Dictionary = {}    # wid -> {id, levels, spaces, exits, dims, data}
 
-# --- HUD ------------------------------------------------------------------
+# --- HUD & Lobby ----------------------------------------------------------
 var _hud: CanvasLayer
 var _status_lbl: Label
 var _stats_lbl: Label
@@ -242,6 +310,11 @@ var _follow_btn: Button
 var _banner: PanelContainer
 var _banner_lbl: Label
 var _notes_lbl: Label
+var _lobby: Control
+var _lobby_grid: GridContainer
+var _lobby_status_lbl: Label
+var _lobby_btn: Button
+var _lobby_cards: Dictionary = {}     # wid -> {level_opt, policy_opt, launch_btn}
 var _fps_t := 0.0
 var _fps_n := 0
 var _fps_on := false
@@ -263,6 +336,9 @@ func _ready() -> void:
 	_world_root = Node3D.new()
 	_world_root.name = "World"
 	add_child(_world_root)
+	_exterior_root = Node3D.new()
+	_exterior_root.name = "Exterior"
+	add_child(_exterior_root)
 	_actor_root = Node3D.new()
 	_actor_root.name = "Actors"
 	add_child(_actor_root)
@@ -273,19 +349,31 @@ func _ready() -> void:
 	_build_camera()
 	_build_overlay_nodes()
 	_scan_character_models()
+	_scan_local_worlds()
 	_build_hud()
 	_ws.inbound_buffer_size = 8 * 1024 * 1024
 	_ws.outbound_buffer_size = 1 * 1024 * 1024
+	# Ne jamais démarrer sur un écran noir vide : précharger le monde local en toile de fond
+	var init_world := OS.get_environment("MAREE_WORLD")
+	if init_world.is_empty():
+		init_world = "mall_aubel"
 	if _demo:
-		_load_demo_world(OS.get_environment("MAREE_WORLD"))
+		_load_demo_world(init_world)
 		_populate_demo()
 	else:
+		_preload_preview_world(init_world)
 		var url := OS.get_environment("MAREE_WS_URL")
 		if url.is_empty():
 			url = "ws://127.0.0.1:8766"
 		var err := _ws.connect_to_url(url)
 		if err != OK:
-			_status = "connexion impossible : %s" % url
+			_status = "hors-ligne · démo prête"
+	var show_lobby := true
+	if OS.get_environment("MAREE_SKIP_LOBBY") == "1" or not OS.get_environment("MAREE_CAPTURE_PATH").is_empty():
+		show_lobby = false
+	if OS.get_environment("MAREE_SHOW_LOBBY") == "1":
+		show_lobby = true
+	set_lobby_visible(show_lobby)
 
 
 func _view_mode() -> String:
@@ -315,11 +403,11 @@ func _process(delta: float) -> void:
 			_handle(_ws.get_packet().get_string_from_utf8())
 		match _ws.get_ready_state():
 			WebSocketPeer.STATE_OPEN:
-				if _status == "connexion…" or _status == "déconnecté":
+				if _status == "connexion…" or _status == "hors-ligne · démo":
 					_status = "connecté"
 			WebSocketPeer.STATE_CLOSED:
-				if _status != "terminé":
-					_status = "déconnecté"
+				if _status != "terminé" and not _demo:
+					_status = "hors-ligne · démo"
 	else:
 		_demo_step(delta)
 	_update_actors(delta, now)
@@ -340,33 +428,64 @@ func _process(delta: float) -> void:
 # Environnement, lumière, caméra
 # ======================================================================
 func _build_environment() -> void:
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.56, 0.72, 0.90)
+	sky_mat.sky_horizon_color = Color(0.82, 0.88, 0.94)
+	sky_mat.ground_bottom_color = Color(0.45, 0.50, 0.56)
+	sky_mat.ground_horizon_color = Color(0.76, 0.81, 0.86)
+	sky_mat.sky_curve = 0.14
+	sky_mat.ground_curve = 0.08
+	sky_mat.sun_angle_max = 22.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#070b12")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#9fb4d0")
-	env.ambient_light_energy = 0.62
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.75
+	env.ambient_light_color = Color(0.88, 0.92, 0.96)
+	env.ambient_light_energy = 0.72
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.0
+	env.tonemap_white = 6.0
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.80, 0.86, 0.92)
+	env.fog_density = 0.0022
+	env.fog_aerial_perspective = 0.5
+	_env = env
 	var we := WorldEnvironment.new()
+	we.name = "WorldEnvironment"
 	we.environment = env
 	add_child(we)
 	_sun = DirectionalLight3D.new()
-	_sun.rotation_degrees = Vector3(-58, -32, 0)
-	_sun.light_energy = 0.95
+	_sun.name = "SunLight"
+	_sun.rotation_degrees = Vector3(-52, -34, 0)
+	_sun.light_color = Color(1.0, 0.97, 0.92)
+	_sun.light_energy = 1.25
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 90.0
-	_sun.shadow_bias = 0.06
+	_sun.directional_shadow_max_distance = 130.0
+	_sun.shadow_bias = 0.015
+	_sun.shadow_normal_bias = 0.8
+	_sun.directional_shadow_blend_splits = true
 	add_child(_sun)
 	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-35, 150, 0)
-	fill.light_energy = 0.28
+	fill.name = "SkyFillLight"
+	fill.rotation_degrees = Vector3(-35, 145, 0)
+	fill.light_color = Color(0.82, 0.90, 1.0)
+	fill.light_energy = 0.45
 	add_child(fill)
+	var bounce := DirectionalLight3D.new()
+	bounce.name = "BounceLight"
+	bounce.rotation_degrees = Vector3(65, 30, 0)
+	bounce.light_color = Color(0.92, 0.90, 0.86)
+	bounce.light_energy = 0.18
+	add_child(bounce)
 
 
 func _build_camera() -> void:
 	_cam = Camera3D.new()
 	_cam.name = "Camera"
-	_cam.fov = 50.0
+	_cam.fov = 46.0
 	_cam.near = 0.15
 	_cam.far = 700.0
 	_cam.current = true
@@ -377,10 +496,10 @@ func _build_camera() -> void:
 func _frame_overview() -> void:
 	var c := _bounds.get_center()
 	var span := maxf(_bounds.size.x, _bounds.size.y)
-	_d_target = Vector3(c.x, _elev_of(_sim_level) * 0.5, c.y)
-	_d_dist = clampf(span * 1.25, 12.0, 260.0)
-	_d_yaw = 0.0
-	_d_pitch = 0.95
+	_d_target = Vector3(c.x, _elev_of(_sim_level) * 0.45 + 0.5, c.y)
+	_d_dist = clampf(span * 0.76, 12.0, 220.0)
+	_d_yaw = 0.12
+	_d_pitch = 0.62
 	_cam_mode = "free"
 
 
@@ -544,6 +663,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if _cam_mode == "follow":
 					release_follow()
+				elif _lobby != null and _lobby.visible:
+					set_lobby_visible(false)
 				else:
 					select_agent("")
 			KEY_HOME:
@@ -712,6 +833,7 @@ func _handle_hello(m: Dictionary) -> void:
 		_policy = str(m.get("policy"))
 	_status = ("live" if _live else "rejeu")
 	_refresh_world_picker()
+	_refresh_lobby()
 	_refresh_exit_options()
 	_apply_live_state()
 
@@ -990,9 +1112,7 @@ func _apply_live_state() -> void:
 ## Public : demande au serveur de changer de monde (ou charge le JSON en démo).
 func request_switch_world(world_id: String, level: String = "", policy: String = "") -> void:
 	if _demo:
-		_reset_run_state()
-		_load_demo_world(world_id)
-		_populate_demo()
+		_launch_demo_world(world_id, level)
 		return
 	var cmd := {"type": "switch_world", "world": world_id}
 	if not level.is_empty():
@@ -1000,6 +1120,18 @@ func request_switch_world(world_id: String, level: String = "", policy: String =
 	if not policy.is_empty():
 		cmd["policy"] = policy
 	_send(cmd)
+
+
+func _launch_demo_world(world_id: String, level: String = "") -> void:
+	_demo = true
+	_reset_run_state()
+	if not level.is_empty():
+		_sim_level = level
+	_load_demo_world(world_id)
+	if not level.is_empty() and _level_nodes.has(level):
+		_sim_level = level
+		set_floor_mode(level if _level_order.size() == 1 else "cut")
+	_populate_demo()
 
 
 func _on_switch_pressed() -> void:
@@ -1018,31 +1150,90 @@ func _on_switch_pressed() -> void:
 
 
 # ======================================================================
-# Démo hors ligne
+# Découverte locale & Démo hors ligne
 # ======================================================================
+func _scan_local_worlds() -> void:
+	_local_worlds.clear()
+	var dir := DirAccess.open("res://assets/world")
+	if dir == null:
+		return
+	var files: Array = []
+	for f in dir.get_files():
+		if f.ends_with(".json"):
+			files.append(f)
+	files.sort()
+	for f in files:
+		var path := "res://assets/world/" + str(f)
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(parsed) != TYPE_DICTIONARY:
+			continue
+		var w: Dictionary = parsed
+		var wid := _s(w, "id", str(f).get_basename())
+		var lv_ids: Array = []
+		var exit_ids: Array = []
+		var space_count := 0
+		var bb := Rect2()
+		var first := true
+		for lv in w.get("levels", []):
+			if typeof(lv) != TYPE_DICTIONARY:
+				continue
+			var lvd: Dictionary = lv
+			lv_ids.append(_s(lvd, "id", "L0"))
+			space_count += (lvd.get("spaces", []) as Array).size()
+			for ex in lvd.get("exits", []):
+				if typeof(ex) == TYPE_DICTIONARY:
+					var eid := _s(ex as Dictionary, "id")
+					if not eid.is_empty() and not (eid in exit_ids):
+						exit_ids.append(eid)
+			var ob := _bbox(_pv2(lvd.get("outline", [])))
+			if ob.size != Vector2.ZERO:
+				bb = ob if first else bb.merge(ob)
+				first = false
+		_local_worlds[wid] = {
+			"id": wid,
+			"levels": lv_ids,
+			"exits": exit_ids,
+			"spaces": space_count,
+			"dims": "%d×%d m" % [int(round(bb.size.x)), int(round(bb.size.y))] if not first else "—",
+			"data": w,
+		}
+
+
+func _preload_preview_world(wid: String) -> void:
+	if _local_worlds.is_empty():
+		return
+	var target := wid if _local_worlds.has(wid) else str(_local_worlds.keys()[0])
+	var entry: Dictionary = _local_worlds[target]
+	var w: Dictionary = entry["data"]
+	_world_id = target
+	build_world(w)
+
+
 func _load_demo_world(wid: String) -> void:
 	if wid.is_empty():
 		wid = "mall_aubel"
-	var path := "res://assets/world/%s.json" % wid
-	if not FileAccess.file_exists(path):
-		path = "res://assets/world/mall_aubel.json"
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(parsed) != TYPE_DICTIONARY:
-		push_warning("world_3d : monde de démo introuvable")
-		return
-	var w: Dictionary = parsed
+	var w: Dictionary = {}
+	if _local_worlds.has(wid):
+		w = _local_worlds[wid]["data"]
+	else:
+		var path := "res://assets/world/%s.json" % wid
+		if not FileAccess.file_exists(path):
+			path = "res://assets/world/mall_aubel.json"
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(parsed) != TYPE_DICTIONARY:
+			push_warning("world_3d : monde de démo introuvable")
+			return
+		w = parsed
 	_world_id = _s(w, "id", wid)
 	_status = "démo · %s" % _world_id
 	_live = false
 	var avail: Array = []
-	var dir := DirAccess.open("res://assets/world")
-	if dir != null:
-		for f in dir.get_files():
-			if f.ends_with(".json"):
-				avail.append({"id": f.get_basename(), "levels": []})
+	for k in _local_worlds:
+		avail.append({"id": k, "levels": _local_worlds[k]["levels"]})
 	_available_worlds = avail
 	_caps = ["switch_world"]
 	_refresh_world_picker()
+	_refresh_lobby()
 	build_world(w)
 	_apply_live_state()
 
@@ -1204,6 +1395,9 @@ func _dist_poly_edges(p: Vector2, poly: PackedVector2Array) -> float:
 func clear_world() -> void:
 	for c in _world_root.get_children():
 		c.queue_free()
+	if _exterior_root != null:
+		for c in _exterior_root.get_children():
+			c.queue_free()
 	_level_nodes.clear()
 	_level_order.clear()
 	_exit_nodes.clear()
@@ -1233,8 +1427,15 @@ func build_world(world: Dictionary) -> void:
 		var walls := Node3D.new()
 		walls.name = "Walls"
 		root.add_child(walls)
-		_level_nodes[lid] = {"root": root, "walls": walls, "elev": float(lv.get("elevation", 0.0)),
-			"height": float(lv.get("height", 4.0))}
+		var furn := Node3D.new()
+		furn.name = "Furniture"
+		root.add_child(furn)
+		_level_nodes[lid] = {
+			"root": root, "walls": walls, "furn": furn,
+			"floors": [], "rails": [], "labels": [],
+			"elev": float(lv.get("elevation", 0.0)),
+			"height": float(lv.get("height", 4.0)),
+		}
 		_level_order.append(lid)
 		var ob := _bbox(_pv2(lv.get("outline", [])))
 		bb = ob if first else bb.merge(ob)
@@ -1243,6 +1444,7 @@ func build_world(world: Dictionary) -> void:
 		_bounds = bb
 	for lv in levels:
 		_build_level(lv)
+	_build_exterior_plaza(levels)
 	_build_vertical(world, levels)
 	_build_hazard_markers(world)
 	if _sim_level.is_empty() or not _level_nodes.has(_sim_level):
@@ -1258,6 +1460,10 @@ func _build_level(lv: Dictionary) -> void:
 	var info: Dictionary = _level_nodes[lid]
 	var root: Node3D = info["root"]
 	var walls: Node3D = info["walls"]
+	var furn: Node3D = info["furn"]
+	var floors: Array = info["floors"]
+	var rails: Array = info["rails"]
+	var labels: Array = info["labels"]
 	var h := float(lv.get("height", 4.0))
 	var outline := _pv2(lv.get("outline", []))
 	var holes: Array = []
@@ -1269,47 +1475,341 @@ func _build_level(lv: Dictionary) -> void:
 	var centroid := _bbox(outline).get_center()
 
 	# dalle porteuse (visible en coupe) + sol de base
+	var slab_mat := _material("slab")
 	for piece in _floor_pieces(outline, holes):
-		var slab := _prism(piece, 0.3, _material("slab"), -0.32, false)
+		var slab := _prism(piece, 0.26, slab_mat, -0.28, false)
 		root.add_child(slab)
+		floors.append({"mesh": slab, "mat": slab_mat})
 	# sols par espace, texturés selon `kind`
 	for sp in spaces:
 		var kind := _s(sp, "kind", "hall")
+		var fm := _floor_material(kind)
 		for piece in _floor_pieces(_pv2(sp.get("polygon", [])), holes):
-			var mi := _flat_mesh(piece, 0.0, _floor_material(kind))
+			var mi := _flat_mesh(piece, 0.0, fm)
 			root.add_child(mi)
+			floors.append({"mesh": mi, "mat": fm})
 		var sc := _bbox(_pv2(sp.get("polygon", []))).get_center()
 		var lab := _floor_label(_s(sp, "id").trim_prefix("S_").replace("_", " "), Vector3(sc.x, 0.05, sc.y))
 		root.add_child(lab)
+		labels.append(lab)
 	# murs extérieurs, coupés aux issues
 	for i in range(outline.size()):
 		var a := outline[i]
 		var b := outline[(i + 1) % outline.size()]
 		_wall_with_gaps(walls, a, b, exits, h)
-	# garde-corps autour des trous (atrium)
+	# garde-corps vitré + main courante acier autour des trous (atrium)
 	for hp in holes:
 		for i in range(hp.size()):
 			var a2: Vector2 = hp[i]
 			var b2: Vector2 = hp[(i + 1) % hp.size()]
-			var rail := _box_between(a2, b2, 1.05, 0.08, _material("glass"), 0.0)
+			var rail := _box_between(a2, b2, 1.05, 0.07, _material("glass"), 0.0)
 			root.add_child(rail)
-	# obstacles / cloisons / commerces
+			rails.append(rail)
+			var cap := _box_between(a2, b2, 0.06, 0.11, _material("mullion"), 1.05)
+			root.add_child(cap)
+			rails.append(cap)
+	# colonnes architecturales le long des galeries et atriums
+	_build_columns(walls, outline, holes, spaces, h)
+	# obstacles / vitrines architecturales / cloisons
 	for ob in obstacles:
 		var poly := _pv2(ob.get("polygon", []))
 		if poly.size() < 3:
 			continue
 		var oh := float(ob.get("height", 3.0))
-		var okind := _s(ob, "kind", "boutique")
-		var m: StandardMaterial3D = _material("concrete")
-		if okind in ["boutique", "shop", "food", "desk", "banc", "vitrine"]:
-			m = _material("wood")
-		elif okind in ["partition", "socle"]:
-			m = _material("plaster")
-		walls.add_child(_prism(poly, oh, m, 0.0, true))
-	# issues : portiques lumineux + badges
+		var okind := _s(ob, "kind", "boutique").to_lower()
+		if okind in ["boutique", "shop", "vitrine", "kiosk", "food", "cafe", "booth"] and oh >= 1.8:
+			_build_glazed_storefront(walls, poly, oh, okind)
+		elif okind in ["turnstile", "portique", "island", "barrier"]:
+			_build_turnstile_island(walls, poly, oh)
+		elif okind in ["socle", "plinth", "display", "sculpture"]:
+			_build_display_plinth(walls, poly, oh)
+		else:
+			var m: StandardMaterial3D = _material("plaster") if okind in ["partition", "wall", "mur"] else _material("wood") if okind in ["stage", "seating", "desk", "banc", "auditorium"] else _material("concrete")
+			walls.add_child(_prism(poly, oh, m, 0.0, true))
+			# liseré supérieur sombre pour la lisibilité architecturale
+			var cap_m := _material("mullion")
+			walls.add_child(_prism(poly, 0.07, cap_m, oh, false))
+	# issues : portiques lumineux + signalétique Kenney + badges
 	for ex in exits:
 		_build_exit(root, ex, lid, centroid, h)
-	_furnish(root, lv, spaces, obstacles, exits, holes)
+	_furnish(furn, lv, spaces, obstacles, exits, holes)
+
+
+func _build_glazed_storefront(parent: Node3D, poly: PackedVector2Array, oh: float, okind: String) -> void:
+	var plinth_h := minf(0.55, oh * 0.25)
+	var fascia_h := minf(0.28, oh * 0.12)
+	var glass_h := maxf(oh - plinth_h - fascia_h, 0.4)
+	var plinth_mat := _material("wood") if okind in ["food", "cafe", "kiosk"] else _material("plinth_dark")
+	# 1) socle plein
+	parent.add_child(_prism(poly, plinth_h, plinth_mat, 0.0, true))
+	# 2) vitrage architectural translucide
+	parent.add_child(_prism(poly, glass_h, _material("storefront_glass"), plinth_h, false))
+	# 3) bandeau supérieur anthracite
+	parent.add_child(_prism(poly, fascia_h, _material("mullion"), plinth_h + glass_h, true))
+	# 4) meneaux structurels (angles + tous les ~2,6 m) + traverse horizontale
+	var mullion_mat := _material("mullion")
+	var post_mesh := _box(Vector3(0.09, glass_h, 0.09))
+	for i in range(poly.size()):
+		var a := poly[i]
+		var b := poly[(i + 1) % poly.size()]
+		var l := a.distance_to(b)
+		if l < 0.15:
+			continue
+		var steps := maxi(1, int(round(l / 2.6)))
+		for s in range(steps):
+			var p := a.lerp(b, float(s) / float(steps))
+			var post := MeshInstance3D.new()
+			post.mesh = post_mesh
+			post.material_override = mullion_mat
+			post.position = Vector3(p.x, plinth_h + glass_h * 0.5, p.y)
+			parent.add_child(post)
+		var transom := _box_between(a, b, 0.06, 0.09, mullion_mat, plinth_h + glass_h * 0.68)
+		parent.add_child(transom)
+	# 5) lueur intérieure chaude discrète (vitrine éclairée)
+	var bb := _bbox(poly)
+	if bb.size.x > 1.2 and bb.size.y > 1.2:
+		var c := bb.get_center()
+		var core := MeshInstance3D.new()
+		core.mesh = _box(Vector3(maxf(bb.size.x - 0.9, 0.4), maxf(glass_h * 0.72, 0.3), maxf(bb.size.y - 0.9, 0.4)))
+		core.material_override = _material("interior_glow")
+		core.position = Vector3(c.x, plinth_h + glass_h * 0.45, c.y)
+		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(core)
+
+
+func _build_turnstile_island(parent: Node3D, poly: PackedVector2Array, oh: float) -> void:
+	var h := clampf(oh, 0.85, 1.4)
+	parent.add_child(_prism(poly, h * 0.75, _material("steel"), 0.0, true))
+	parent.add_child(_prism(poly, h * 0.25, _material("storefront_glass"), h * 0.75, false))
+
+
+func _build_display_plinth(parent: Node3D, poly: PackedVector2Array, oh: float) -> void:
+	var h := clampf(oh, 0.6, 2.2)
+	parent.add_child(_prism(poly, 0.12, _material("mullion"), 0.0, true))
+	parent.add_child(_prism(poly, maxf(h - 0.12, 0.4), _material("white"), 0.12, true))
+
+
+func _build_columns(parent: Node3D, outline: PackedVector2Array, holes: Array, _spaces: Array, h: float) -> void:
+	var col_mesh := CylinderMesh.new()
+	col_mesh.top_radius = 0.20
+	col_mesh.bottom_radius = 0.20
+	col_mesh.height = h
+	col_mesh.radial_segments = 12
+	var base_mesh := CylinderMesh.new()
+	base_mesh.top_radius = 0.26
+	base_mesh.bottom_radius = 0.28
+	base_mesh.height = 0.22
+	base_mesh.radial_segments = 12
+	var col_mat := _material("plaster")
+	var collar_mat := _material("mullion")
+	var placed: Array = []
+	# colonnes aux coins des atriums
+	for hp in holes:
+		for pt in hp:
+			var p2: Vector2 = pt
+			var dup := false
+			for q in placed:
+				if (q as Vector2).distance_to(p2) < 1.5:
+					dup = true
+					break
+			if dup:
+				continue
+			placed.append(p2)
+			_part(parent, col_mesh, col_mat, Vector3(p2.x, h * 0.5, p2.y))
+			_part(parent, base_mesh, collar_mat, Vector3(p2.x, 0.11, p2.y))
+	# pilastres discrets sur les longs murs périphériques (tous les ~12 m)
+	for i in range(outline.size()):
+		var a := outline[i]
+		var b := outline[(i + 1) % outline.size()]
+		var l := a.distance_to(b)
+		if l < 14.0:
+			continue
+		var steps := int(l / 12.0)
+		for s in range(1, steps):
+			var p2 := a.lerp(b, float(s) / float(steps))
+			_part(parent, base_mesh, collar_mat, Vector3(p2.x, 0.11, p2.y))
+
+
+# --- parvis urbain extérieur 300×300 m ---------------------------------
+func _build_exterior_plaza(levels: Array) -> void:
+	if _exterior_root == null:
+		return
+	var c := _bounds.get_center()
+	var cx := c.x
+	var cz := c.y
+	# 1) grand sol urbain 300×300 m en béton clair
+	var ground := MeshInstance3D.new()
+	ground.name = "UrbanPlazaGround"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(300.0, 300.0)
+	ground.mesh = pm
+	ground.material_override = _pbr("concrete_floor_01", 28.0, false, Color(0.76, 0.78, 0.81))
+	ground.position = Vector3(cx, -0.08, cz)
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_exterior_root.add_child(ground)
+
+	# 2) trottoir / parvis surélevé autour du bâtiment (+6 m)
+	var apron := _bounds.grow(6.0)
+	var sidewalk := MeshInstance3D.new()
+	sidewalk.name = "SidewalkApron"
+	sidewalk.mesh = _box(Vector3(apron.size.x, 0.06, apron.size.y))
+	sidewalk.material_override = _pbr("interior_tiles", 6.0, false, Color(0.84, 0.85, 0.86))
+	sidewalk.position = Vector3(cx, -0.05, cz)
+	sidewalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_exterior_root.add_child(sidewalk)
+
+	# bordure de trottoir
+	var curb_mat := _material("concrete")
+	var curb_h := 0.10
+	var p0 := apron.position
+	var p1 := Vector2(apron.end.x, apron.position.y)
+	var p2 := apron.end
+	var p3 := Vector2(apron.position.x, apron.end.y)
+	for edge in [[p0, p1], [p1, p2], [p2, p3], [p3, p0]]:
+		var curb := _box_between(edge[0], edge[1], curb_h, 0.22, curb_mat, -0.08)
+		curb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_exterior_root.add_child(curb)
+
+	# 3) voirie / avenue périphérique sombre au-delà du trottoir
+	var road_mat := _material("asphalt")
+	var road_w := 9.0
+	var road_offsets := [
+		[Vector2(cx, apron.position.y - road_w * 0.5), Vector2(apron.size.x + road_w * 2.0, road_w)],
+		[Vector2(cx, apron.end.y + road_w * 0.5), Vector2(apron.size.x + road_w * 2.0, road_w)],
+		[Vector2(apron.position.x - road_w * 0.5, cz), Vector2(road_w, apron.size.y)],
+		[Vector2(apron.end.x + road_w * 0.5, cz), Vector2(road_w, apron.size.y)],
+	]
+	for ro in road_offsets:
+		var rmi := MeshInstance3D.new()
+		rmi.mesh = _box(Vector3((ro[1] as Vector2).x, 0.02, (ro[1] as Vector2).y))
+		rmi.material_override = road_mat
+		rmi.position = Vector3((ro[0] as Vector2).x, -0.075, (ro[0] as Vector2).y)
+		rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_exterior_root.add_child(rmi)
+
+	# 4) passages piétons et parvis de sortie devant chaque issue L0
+	var exit_corridors: Array = []
+	var stripe_mat := _material("white")
+	if not levels.is_empty():
+		var lv0: Dictionary = levels[0]
+		var centroid := _bounds.get_center()
+		for ex in lv0.get("exits", []):
+			var seg: Array = (ex as Dictionary).get("segment", [])
+			if seg.size() < 2:
+				continue
+			var ep := Vector2(float(seg[0][0]), float(seg[0][1]))
+			var eq := Vector2(float(seg[1][0]), float(seg[1][1]))
+			var mid := (ep + eq) * 0.5
+			var along := (eq - ep).normalized()
+			var nrm := Vector2(-along.y, along.x)
+			if (mid + nrm - centroid).length() < (mid - nrm - centroid).length():
+				nrm = -nrm
+			var ew := maxf(ep.distance_to(eq), 2.0)
+			exit_corridors.append({"mid": mid, "nrm": nrm, "w": ew + 4.0})
+			# tapis d'accueil clair sur le trottoir
+			var pad := MeshInstance3D.new()
+			pad.mesh = _box(Vector3(ew + 1.4, 0.025, 5.8))
+			pad.material_override = _material("plaza_accent")
+			var pad_c := mid + nrm * 3.0
+			pad.position = Vector3(pad_c.x, -0.015, pad_c.y)
+			pad.rotation.y = atan2(-along.y, along.x)
+			pad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_exterior_root.add_child(pad)
+			# bandes blanches de passage piéton sur la chaussée
+			var stripes := clampi(int(round(ew / 0.9)), 3, 7)
+			for s in range(stripes):
+				var off_a := ((float(s) + 0.5) / float(stripes) - 0.5) * (ew + 0.8)
+				var sp := mid + nrm * 9.8 + along * off_a
+				var st := MeshInstance3D.new()
+				st.mesh = _box(Vector3(0.42, 0.02, 5.0))
+				st.material_override = stripe_mat
+				st.position = Vector3(sp.x, -0.06, sp.y)
+				st.rotation.y = atan2(-along.y, along.x)
+				st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_exterior_root.add_child(st)
+
+	# 5) jardinières urbaines + arbres stylisés (jamais dans l'axe caméra sud ni devant les sorties)
+	var grass_mat := _material("grass")
+	var trunk_mat := _material("bark")
+	var leaf_mat := _material("foliage")
+	var planter_spots := [
+		Vector2(apron.position.x + 2.5, apron.position.y - 1.5),
+		Vector2(apron.end.x - 2.5, apron.position.y - 1.5),
+		Vector2(apron.position.x - 2.0, cz - 8.0),
+		Vector2(apron.position.x - 2.0, cz + 8.0),
+		Vector2(apron.end.x + 2.0, cz - 8.0),
+		Vector2(apron.end.x + 2.0, cz + 8.0),
+		Vector2(apron.position.x - 14.0, apron.position.y - 12.0),
+		Vector2(apron.end.x + 14.0, apron.position.y - 12.0),
+		Vector2(cx - 12.0, apron.position.y - 14.0),
+		Vector2(cx + 12.0, apron.position.y - 14.0),
+		Vector2(apron.position.x - 15.0, cz),
+		Vector2(apron.end.x + 15.0, cz),
+	]
+	for spot in planter_spots:
+		var pt: Vector2 = spot
+		var blocked := false
+		for ec in exit_corridors:
+			var dvec: Vector2 = pt - (ec["mid"] as Vector2)
+			if dvec.length() < 9.5 and dvec.dot(ec["nrm"] as Vector2) > -1.0:
+				blocked = true
+				break
+		if blocked:
+			continue
+		_make_exterior_tree_planter(pt, curb_mat, grass_mat, trunk_mat, leaf_mat)
+
+	# 6) îlots bâtis contextuels en arrière-plan (nord, ouest, est — sud dégagé pour la caméra)
+	var ctx_mat := _material("context_building")
+	var win_mat := _material("context_window")
+	var ctx_blocks := [
+		[Vector2(cx - 26.0, apron.position.y - 29.0), Vector3(22.0, 13.0, 14.0)],
+		[Vector2(cx + 2.0, apron.position.y - 31.0), Vector3(26.0, 16.0, 15.0)],
+		[Vector2(cx + 30.0, apron.position.y - 28.0), Vector3(20.0, 11.0, 14.0)],
+		[Vector2(apron.position.x - 30.0, cz - 14.0), Vector3(16.0, 14.0, 22.0)],
+		[Vector2(apron.position.x - 30.0, cz + 14.0), Vector3(16.0, 10.0, 18.0)],
+		[Vector2(apron.end.x + 30.0, cz - 12.0), Vector3(16.0, 12.0, 20.0)],
+		[Vector2(apron.end.x + 30.0, cz + 14.0), Vector3(16.0, 15.0, 18.0)],
+	]
+	for blk in ctx_blocks:
+		var bp: Vector2 = blk[0]
+		var bs: Vector3 = blk[1]
+		var bmi := MeshInstance3D.new()
+		bmi.mesh = _box(bs)
+		bmi.material_override = ctx_mat
+		bmi.position = Vector3(bp.x, bs.y * 0.5 - 0.08, bp.y)
+		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_exterior_root.add_child(bmi)
+		# bandeaux vitrés architecturaux horizontaux
+		var floors_n := int(bs.y / 3.6)
+		for fi in range(1, floors_n):
+			var wmi := MeshInstance3D.new()
+			wmi.mesh = _box(Vector3(bs.x + 0.12, 1.1, bs.z + 0.12))
+			wmi.material_override = win_mat
+			wmi.position = Vector3(bp.x, float(fi) * 3.4, bp.y)
+			wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_exterior_root.add_child(wmi)
+
+
+func _make_exterior_tree_planter(pt: Vector2, curb_mat: Material, grass_mat: Material, trunk_mat: Material, leaf_mat: Material) -> void:
+	var n := Node3D.new()
+	n.position = Vector3(pt.x, -0.05, pt.y)
+	_exterior_root.add_child(n)
+	_part(n, _box(Vector3(3.2, 0.42, 3.2)), curb_mat, Vector3(0, 0.21, 0))
+	_part(n, _box(Vector3(2.8, 0.08, 2.8)), grass_mat, Vector3(0, 0.43, 0))
+	var tr := CylinderMesh.new()
+	tr.top_radius = 0.14
+	tr.bottom_radius = 0.22
+	tr.height = 2.4
+	tr.radial_segments = 8
+	_part(n, tr, trunk_mat, Vector3(0, 1.55, 0))
+	for tier in [[1.55, 2.2, 3.2], [1.15, 1.8, 4.3]]:
+		var cr := CylinderMesh.new()
+		cr.top_radius = float(tier[0]) * 0.35
+		cr.bottom_radius = float(tier[0])
+		cr.height = float(tier[1])
+		cr.radial_segments = 8
+		var cmi := _part(n, cr, leaf_mat, Vector3(0, float(tier[2]), 0))
+		cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 # --- sols ---------------------------------------------------------------
@@ -1466,7 +1966,7 @@ func _wall_with_gaps(parent: Node3D, a: Vector2, b: Vector2, exits: Array, h: fl
 
 
 # --- issues -----------------------------------------------------------
-func _build_exit(root: Node3D, ex: Dictionary, lid: String, centroid: Vector2, h: float) -> void:
+func _build_exit(root: Node3D, ex: Dictionary, lid: String, centroid: Vector2, _h: float) -> void:
 	var eid := _s(ex, "id", "?")
 	var seg: Array = ex.get("segment", [])
 	if seg.size() < 2:
@@ -1479,47 +1979,78 @@ func _build_exit(root: Node3D, ex: Dictionary, lid: String, centroid: Vector2, h
 	if (mid + nrm - centroid).length() < (mid - nrm - centroid).length():
 		nrm = -nrm   # nrm pointe vers l'extérieur
 	var mats: Array = []
-	var glow := _emissive(Color("#22c55e"), 2.2)
+	var glow := _emissive(Color("#22c55e"), 1.6)
 	mats.append(glow)
 	var gate := Node3D.new()
 	gate.name = "Exit_%s" % eid
 	root.add_child(gate)
+	var frame_mat := _material("mullion")
 	for pt in [p, q]:
 		var post := MeshInstance3D.new()
-		var pm := BoxMesh.new()
-		pm.size = Vector3(0.28, 3.1, 0.28)
-		post.mesh = pm
-		post.material_override = glow
-		post.position = Vector3(pt.x, 1.55, pt.y)
+		post.mesh = _box(Vector3(0.28, 3.05, 0.30))
+		post.material_override = frame_mat
+		post.position = Vector3(pt.x, 1.525, pt.y)
 		gate.add_child(post)
-	gate.add_child(_box_between(p, q, 0.22, 0.28, glow, 3.0))
+		var led := MeshInstance3D.new()
+		led.mesh = _box(Vector3(0.08, 2.9, 0.32))
+		led.material_override = glow
+		led.position = Vector3(pt.x, 1.48, pt.y)
+		gate.add_child(led)
+	# linteau structurel + bandeau LED d'issue
+	gate.add_child(_box_between(p, q, 0.24, 0.32, frame_mat, 2.95))
+	gate.add_child(_box_between(p, q, 0.10, 0.34, glow, 2.92))
+	# panneau lumineux suspendu avec icône Kenney exit.png
+	var sign_tex := _load_tex(EXIT_SIGN_TEX)
+	var sign_box := MeshInstance3D.new()
+	sign_box.mesh = _box(Vector3(1.15, 0.48, 0.14))
+	sign_box.material_override = frame_mat
+	sign_box.position = Vector3(mid.x, 3.45, mid.y)
+	sign_box.rotation.y = atan2(-along.y, along.x)
+	gate.add_child(sign_box)
+	if sign_tex != null:
+		for side in [-1.0, 1.0]:
+			var icon := MeshInstance3D.new()
+			var iqm := QuadMesh.new()
+			iqm.size = Vector2(0.40, 0.40)
+			icon.mesh = iqm
+			var imat := StandardMaterial3D.new()
+			imat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			imat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			imat.albedo_texture = sign_tex
+			imat.albedo_color = Color("#dcfce7")
+			icon.material_override = imat
+			icon.position = Vector3(-0.30 * side, 0.0, 0.075 * side)
+			if side < 0.0:
+				icon.rotation.y = PI
+			icon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sign_box.add_child(icon)
 	# bande lumineuse au sol, côté intérieur
-	var strip_mat := _emissive(Color("#22c55e"), 1.0)
+	var strip_mat := _emissive(Color("#22c55e"), 0.85)
 	strip_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	strip_mat.albedo_color = Color(0.13, 0.77, 0.37, 0.55)
+	strip_mat.albedo_color = Color(0.13, 0.77, 0.37, 0.42)
 	mats.append(strip_mat)
-	var strip := _box_between(mid - nrm * 0.9, mid - nrm * 0.9 + along * 0.001, 0.02, 1.6, strip_mat, 0.02)
-	(strip.mesh as BoxMesh).size = Vector3(p.distance_to(q) * 0.92, 0.02, 1.6)
+	var strip := _box_between(mid - nrm * 0.9, mid - nrm * 0.9 + along * 0.001, 0.02, 1.5, strip_mat, 0.02)
+	(strip.mesh as BoxMesh).size = Vector3(p.distance_to(q) * 0.92, 0.02, 1.5)
 	strip.rotation.y = atan2(-along.y, along.x)
 	strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gate.add_child(strip)
 	# badge : pastille lumineuse + lettre
 	var badge := MeshInstance3D.new()
 	var qm := QuadMesh.new()
-	qm.size = Vector2(1.15, 1.15)
+	qm.size = Vector2(1.05, 1.05)
 	badge.mesh = qm
 	var bmat := StandardMaterial3D.new()
 	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	bmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	bmat.albedo_color = Color("#16a34a")
 	badge.material_override = bmat
-	badge.position = Vector3(mid.x, 3.9, mid.y)
+	badge.position = Vector3(mid.x, 4.25, mid.y)
 	badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	gate.add_child(badge)
 	var lab := Label3D.new()
 	lab.text = eid
 	lab.font_size = 96
-	lab.pixel_size = 0.0095
+	lab.pixel_size = 0.009
 	lab.outline_size = 14
 	lab.outline_modulate = Color(0, 0, 0, 0.8)
 	lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1626,24 +2157,40 @@ func _build_hazard_markers(world: Dictionary) -> void:
 
 
 func _apply_floor_mode() -> void:
+	var sim_idx := maxi(_level_order.find(_sim_level), 0)
+	var cut_mat := _material("cutaway_deck")
 	for lid in _level_nodes:
 		var n: Dictionary = _level_nodes[lid]
 		var root: Node3D = n["root"]
 		var walls: Node3D = n["walls"]
+		var furn: Node3D = n.get("furn")
+		var floors: Array = n.get("floors", [])
+		var labels: Array = n.get("labels", [])
 		var idx := _level_order.find(lid)
 		var sel_idx := _level_order.find(_floor_mode)
 		var vis := true
 		var full := false
+		var ghost_upper := false
 		match _floor_mode:
 			"cut":
-				# coupe : on voit le niveau simulé, murs abaissés, sans l'étage qui le couvre
-				vis = idx <= maxi(_level_order.find(_sim_level), 0)
+				# coupe multi-étages : L0 complet (murs abaissés) + L1 visible en coupe architecturale translucide
+				vis = true
 				full = false
+				ghost_upper = idx > sim_idx
 			_:
 				vis = idx <= maxi(sel_idx, 0)
 				full = (idx == sel_idx)
+				ghost_upper = false
 		root.visible = vis
+		walls.visible = not ghost_upper
 		walls.scale = Vector3(1, 1.0 if full else CUT_SCALE, 1)
+		if furn != null:
+			furn.visible = not ghost_upper
+		for fl in floors:
+			var mi: MeshInstance3D = fl["mesh"]
+			mi.material_override = cut_mat if ghost_upper else fl["mat"]
+		for lb in labels:
+			(lb as Node3D).visible = not ghost_upper
 	for k in _actors:
 		var a: Actor = _actors[k]
 		a.visible = not a.evacuated and _level_nodes.has(a.level_id) and (_level_nodes[a.level_id]["root"] as Node3D).visible
@@ -1727,24 +2274,85 @@ func _material(key: String) -> StandardMaterial3D:
 	var m: StandardMaterial3D
 	match key:
 		"plaster":
-			m = _pbr("white_plaster_02", 0.3, true, Color("#f1ede6"))
+			m = _pbr("white_plaster_02", 0.3, true, Color("#f4f1ea"))
 		"wood":
-			m = _pbr("wooden_panels", 0.3, true)
+			m = _pbr("wooden_panels", 0.3, true, Color("#d4c0a4"))
 		"concrete":
-			m = _pbr("concrete_panels", 0.3, true)
+			m = _pbr("concrete_panels", 0.3, true, Color("#c9ced4"))
 		"slab":
-			m = _pbr("concrete_floor_01", 0.25, true, Color("#9aa3ad"))
+			m = _pbr("concrete_floor_01", 0.25, true, Color("#adb5be"))
 		"steel":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color("#3b4452")
-			m.metallic = 0.7
-			m.roughness = 0.4
+			m.albedo_color = Color("#4a5568")
+			m.metallic = 0.72
+			m.roughness = 0.36
+		"mullion":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#242c37")
+			m.metallic = 0.55
+			m.roughness = 0.34
+		"plinth_dark":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#374151")
+			m.roughness = 0.62
 		"glass":
 			m = StandardMaterial3D.new()
-			m.albedo_color = Color(0.55, 0.78, 0.95, 0.28)
+			m.albedo_color = Color(0.55, 0.78, 0.94, 0.32)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			m.roughness = 0.1
+			m.metallic = 0.1
+			m.roughness = 0.08
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"storefront_glass":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color(0.62, 0.80, 0.92, 0.36)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.metallic = 0.18
+			m.roughness = 0.08
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"interior_glow":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color(1.0, 0.93, 0.78, 0.28)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.emission_enabled = true
+			m.emission = Color(1.0, 0.90, 0.72)
+			m.emission_energy_multiplier = 0.45
+			m.roughness = 0.5
+		"cutaway_deck":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color(0.76, 0.86, 0.96, 0.22)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.roughness = 0.2
+			m.metallic = 0.05
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"asphalt":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#4b5563")
+			m.roughness = 0.92
+		"plaza_accent":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#cbd5e1")
+			m.roughness = 0.78
+		"grass":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#4d8b47")
+			m.roughness = 0.9
+		"bark":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#6b513d")
+			m.roughness = 0.92
+		"foliage":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#3f7b44")
+			m.roughness = 0.85
+		"context_building":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#cdd4dc")
+			m.roughness = 0.82
+		"context_window":
+			m = StandardMaterial3D.new()
+			m.albedo_color = Color("#6b7c93")
+			m.metallic = 0.25
+			m.roughness = 0.22
 		"bush":
 			m = StandardMaterial3D.new()
 			m.albedo_color = Color("#3f7d3a")
@@ -1902,70 +2510,86 @@ func _box(size: Vector3) -> BoxMesh:
 func _make_furniture(kind: String) -> Node3D:
 	var n := Node3D.new()
 	n.name = "Furn_" + kind
+	var paths: Array = FURNITURE_MODELS.get(kind, [])
+	for p in paths:
+		var ps_path := str(p)
+		if ResourceLoader.exists(ps_path) or FileAccess.file_exists(ps_path):
+			var inst := _instantiate_model(ps_path)
+			if inst != null:
+				n.add_child(inst)
+				var box := _model_aabb(inst)
+				var target_h := float(FURNITURE_HEIGHT.get(kind, 1.0))
+				if box.size.y > 0.01:
+					var s := target_h / box.size.y
+					inst.scale = Vector3.ONE * s
+					inst.position.y = -box.position.y * s
+				return n
 	match kind:
 		"bench":
-			if ResourceLoader.exists(BENCH_GLTF):
-				var ps := load(BENCH_GLTF) as PackedScene
-				if ps != null:
-					var inst := ps.instantiate() as Node3D
-					n.add_child(inst)
-					return n
 			_part(n, _box(Vector3(1.7, 0.07, 0.48)), _material("wood"), Vector3(0, 0.46, 0))
 			_part(n, _box(Vector3(1.7, 0.42, 0.06)), _material("wood"), Vector3(0, 0.74, -0.22))
 			for sx in [-0.7, 0.7]:
-				_part(n, _box(Vector3(0.07, 0.45, 0.42)), _material("steel"), Vector3(sx, 0.22, 0))
+				_part(n, _box(Vector3(0.07, 0.45, 0.42)), _material("mullion"), Vector3(sx, 0.22, 0))
 		"planter":
-			_part(n, _box(Vector3(0.9, 0.55, 0.9)), _material("concrete"), Vector3(0, 0.27, 0))
-			var sph := SphereMesh.new()
-			sph.radius = 0.5
-			sph.height = 0.85
-			_part(n, sph, _material("bush"), Vector3(0, 0.85, 0))
+			# jardinière architecturale sobre (jamais de sphère verte posée sur un cube)
+			_part(n, _box(Vector3(1.1, 0.50, 0.65)), _material("plinth_dark"), Vector3(0, 0.25, 0))
+			_part(n, _box(Vector3(1.16, 0.06, 0.71)), _material("wood"), Vector3(0, 0.52, 0))
+			_part(n, _box(Vector3(0.96, 0.06, 0.52)), _material("grass"), Vector3(0, 0.53, 0))
 		"trash":
 			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.23
-			cyl.bottom_radius = 0.21
-			cyl.height = 0.85
-			_part(n, cyl, _material("dark"), Vector3(0, 0.43, 0))
+			cyl.top_radius = 0.22
+			cyl.bottom_radius = 0.20
+			cyl.height = 0.82
+			_part(n, cyl, _material("mullion"), Vector3(0, 0.41, 0))
 		"shelf":
-			_part(n, _box(Vector3(1.5, 1.9, 0.42)), _material("wood"), Vector3(0, 0.95, 0))
+			_part(n, _box(Vector3(1.5, 1.85, 0.42)), _material("wood"), Vector3(0, 0.925, 0))
 			for sy in [0.5, 1.0, 1.5]:
-				_part(n, _box(Vector3(1.4, 0.04, 0.5)), _material("white"), Vector3(0, sy, 0.02))
+				_part(n, _box(Vector3(1.4, 0.04, 0.48)), _material("white"), Vector3(0, sy, 0.02))
 		"plinth":
-			_part(n, _box(Vector3(0.7, 1.05, 0.7)), _material("white"), Vector3(0, 0.52, 0))
-			var s2 := SphereMesh.new()
-			s2.radius = 0.24
-			s2.height = 0.48
-			_part(n, s2, _material("steel"), Vector3(0, 1.3, 0))
+			_part(n, _box(Vector3(0.75, 0.12, 0.75)), _material("mullion"), Vector3(0, 0.06, 0))
+			_part(n, _box(Vector3(0.70, 0.95, 0.70)), _material("white"), Vector3(0, 0.595, 0))
+			_part(n, _box(Vector3(0.54, 0.54, 0.54)), _material("storefront_glass"), Vector3(0, 1.34, 0))
 	return n
 
 
 # ======================================================================
-# Personnages (Kenney Mini Characters CC0, repli articulé sinon)
+# Personnages adultes réalistes CC0 (repli Mini Characters / articulé)
 # ======================================================================
 func _scan_character_models() -> void:
 	_char_models.clear()
-	var dir := DirAccess.open(CHAR_DIR)
-	if dir == null:
-		return
-	var files: Array = []
-	for f in dir.get_files():
-		if f.ends_with(".glb") or f.ends_with(".gltf"):
-			files.append(f)
-	files.sort()
-	for f in files:
-		_char_models.append(CHAR_DIR + f)
+	for base_dir in [CHAR_DIR, CHAR_FALLBACK_DIR]:
+		var dir := DirAccess.open(base_dir)
+		if dir == null:
+			continue
+		var files: Array = []
+		for f in dir.get_files():
+			if f.ends_with(".glb") or f.ends_with(".gltf"):
+				files.append(f)
+		files.sort()
+		for f in files:
+			_char_models.append(base_dir + f)
+		if not _char_models.is_empty():
+			return
 
 
 func _model_for(archetype: String, aid: String) -> String:
 	if _char_models.is_empty():
 		return ""
+	var salt := 0
+	for ch in aid.to_utf8_buffer():
+		salt += ch
+	var pref: Array = ARCHETYPE_QUATERNIUS.get(archetype, [])
+	if not pref.is_empty():
+		var matched: Array = []
+		for fn in pref:
+			var full := CHAR_DIR + str(fn)
+			if full in _char_models:
+				matched.append(full)
+		if not matched.is_empty():
+			return str(matched[salt % matched.size()])
 	var idx: int = int(ARCHETYPE_MODEL.get(archetype, 0))
 	if archetype != "agent_de_securite":
-		# même archétype, silhouettes variées : on tourne dans une sous-liste stable
 		var n := maxi(_char_models.size() - 1, 1)
-		var salt := 0
-		for ch in aid.to_utf8_buffer():
-			salt += ch
 		idx = (idx + salt) % n
 	return _char_models[idx % _char_models.size()]
 
@@ -2097,6 +2721,35 @@ func _ground_mesh(arr_pts: Array) -> ArrayMesh:
 	return m
 
 
+func _apply_archetype_outfit(a: Actor, model: Node3D, model_path: String) -> void:
+	if a.archetype == "agent_de_securite":
+		# quaternius_worker_m.glb porte déjà un vrai gilet haute visibilité (Worker_Vest)
+		if model_path.contains("quaternius_worker"):
+			return
+		var vest := MeshInstance3D.new()
+		vest.mesh = _box(Vector3(0.36, 0.34, 0.24))
+		var vm := _emissive(Color("#facc15"), 0.22)
+		vm.roughness = 0.55
+		vest.material_override = vm
+		vest.position = Vector3(0, 1.15, 0)
+		vest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		a.body.add_child(vest)
+	elif _char_models.size() <= 2:
+		var tint: Color = ARCHETYPE_TINT.get(a.archetype, Color.WHITE)
+		var meshes: Array = []
+		_find_nodes(model, "MeshInstance3D", meshes)
+		for m in meshes:
+			var mi: MeshInstance3D = m
+			if mi.mesh == null:
+				continue
+			for si in range(mi.mesh.get_surface_count()):
+				var orig := mi.get_active_material(si)
+				if orig is StandardMaterial3D:
+					var dup := (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
+					dup.albedo_color = dup.albedo_color.lerp(tint, 0.28)
+					mi.set_surface_override_material(si, dup)
+
+
 func _make_actor(aid: String, archetype: String) -> Actor:
 	var a := Actor.new()
 	a.aid = aid
@@ -2114,40 +2767,41 @@ func _make_actor(aid: String, archetype: String) -> Actor:
 			model.scale = Vector3.ONE * s
 			model.position.y = -box.position.y * s
 		_bind_animations(a, model)
+		_apply_archetype_outfit(a, model, path)
 	else:
 		_fallback_body(a)
 	a.ground = Node3D.new()
 	a.add_child(a.ground)
 	a.ring_mat = _unshaded(NO_BELIEF)
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.40
-	tm.outer_radius = 0.50
+	tm.inner_radius = 0.34
+	tm.outer_radius = 0.43
 	tm.rings = 24
 	tm.ring_segments = 6
 	a.ring = MeshInstance3D.new()
 	a.ring.mesh = tm
 	a.ring.material_override = a.ring_mat
-	a.ring.position.y = 0.04
-	a.ring.scale = Vector3(1, 0.25, 1)
+	a.ring.position.y = 0.035
+	a.ring.scale = Vector3(1, 0.22, 1)
 	a.ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	a.ground.add_child(a.ring)
 	a.chev_mat = _unshaded(NO_BELIEF)
 	a.chevron = MeshInstance3D.new()
 	a.chevron.mesh = _ground_mesh([
-		Vector3(0, 0.05, 0.98), Vector3(-0.26, 0.05, 0.62), Vector3(0, 0.05, 0.74),
-		Vector3(0, 0.05, 0.98), Vector3(0, 0.05, 0.74), Vector3(0.26, 0.05, 0.62),
+		Vector3(0, 0.045, 0.86), Vector3(-0.22, 0.045, 0.54), Vector3(0, 0.045, 0.65),
+		Vector3(0, 0.045, 0.86), Vector3(0, 0.045, 0.65), Vector3(0.22, 0.045, 0.54),
 	])
 	a.chevron.material_override = a.chev_mat
 	a.chevron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	a.add_child(a.chevron)
-	a.threat_mat = _unshaded(Color(1, 0.2, 0.2, 0.6))
+	a.threat_mat = _unshaded(Color(1, 0.2, 0.2, 0.55))
 	var tt := TorusMesh.new()
-	tt.inner_radius = 0.72
-	tt.outer_radius = 0.80
+	tt.inner_radius = 0.62
+	tt.outer_radius = 0.69
 	a.threat = MeshInstance3D.new()
 	a.threat.mesh = tt
 	a.threat.material_override = a.threat_mat
-	a.threat.position.y = 0.03
+	a.threat.position.y = 0.025
 	a.threat.scale = Vector3(1, 0.2, 1)
 	a.threat.visible = false
 	a.threat.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2354,33 +3008,33 @@ func _set_smoke(pos: Vector2, radius: float, tick: int) -> void:
 	gp.draw_pass_1 = qm
 	gp.position = Vector3(0, 0.6, 0)
 	_smoke_fx.add_child(gp)
-	# anneau d'alerte rouge au sol
+	# anneau d'alerte rouge discret au sol
 	_smoke_ring = MeshInstance3D.new()
 	var tr := TorusMesh.new()
-	tr.inner_radius = 0.96
+	tr.inner_radius = 0.97
 	tr.outer_radius = 1.0
 	tr.rings = 48
 	_smoke_ring.mesh = tr
-	_smoke_ring.material_override = _unshaded(Color(1, 0.2, 0.2, 0.6))
-	_smoke_ring.position = base + Vector3(0, 0.06, 0)
-	_smoke_ring.scale = Vector3(radius, 0.05, radius)
+	_smoke_ring.material_override = _unshaded(Color(0.95, 0.22, 0.22, 0.42))
+	_smoke_ring.position = base + Vector3(0, 0.05, 0)
+	_smoke_ring.scale = Vector3(radius, 0.04, radius)
 	_smoke_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fx_root.add_child(_smoke_ring)
 	_smoke_label = Label3D.new()
 	_smoke_label.text = "FUMÉE"
-	_smoke_label.font_size = 56
-	_smoke_label.pixel_size = 0.01
+	_smoke_label.font_size = 52
+	_smoke_label.pixel_size = 0.009
 	_smoke_label.modulate = Color("#fecaca")
 	_smoke_label.outline_size = 12
 	_smoke_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_smoke_label.no_depth_test = true
-	_smoke_label.position = base + Vector3(0, 3.6, 0)
+	_smoke_label.position = base + Vector3(0, 3.4, 0)
 	_fx_root.add_child(_smoke_label)
-	# aura rouge : la lumière rougeoie à la source
+	# aura rouge subtile (ne domine pas la lumière du jour)
 	var aura := OmniLight3D.new()
-	aura.light_color = Color(1.0, 0.25, 0.2)
-	aura.light_energy = 1.4
-	aura.omni_range = radius * 1.4
+	aura.light_color = Color(1.0, 0.28, 0.22)
+	aura.light_energy = 0.72
+	aura.omni_range = radius * 1.2
 	aura.position = Vector3(0, 1.5, 0)
 	_smoke_fx.add_child(aura)
 
@@ -2388,14 +3042,14 @@ func _set_smoke(pos: Vector2, radius: float, tick: int) -> void:
 func _spawn_wave(pos: Vector3) -> void:
 	var mi := MeshInstance3D.new()
 	var tm := TorusMesh.new()
-	tm.inner_radius = 0.93
+	tm.inner_radius = 0.92
 	tm.outer_radius = 1.0
-	tm.rings = 40
+	tm.rings = 32
 	mi.mesh = tm
-	var m := _unshaded(Color(0.13, 0.83, 0.93, 0.85))
+	var m := _unshaded(Color(0.13, 0.83, 0.93, 0.42))
 	mi.material_override = m
-	mi.position = pos + Vector3(0, 0.12, 0)
-	mi.scale = Vector3(0.3, 0.06, 0.3)
+	mi.position = pos + Vector3(0, 0.08, 0)
+	mi.scale = Vector3(0.25, 0.04, 0.25)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fx_root.add_child(mi)
 	_waves.append({"node": mi, "mat": m, "t": 0.0})
@@ -2404,20 +3058,21 @@ func _spawn_wave(pos: Vector3) -> void:
 func _update_fx(delta: float, now: float) -> void:
 	for w in _waves.duplicate():
 		w["t"] += delta
-		var k: float = w["t"] / 1.3
+		var k: float = w["t"] / 0.95
 		var mi: MeshInstance3D = w["node"]
 		if k >= 1.0:
 			mi.queue_free()
 			_waves.erase(w)
 			continue
-		var r := 0.3 + k * 6.0
-		mi.scale = Vector3(r, 0.06, r)
-		(w["mat"] as StandardMaterial3D).albedo_color = Color(0.13, 0.83, 0.93, 0.85 * (1.0 - k))
+		# onde sobre de 1,8–2,1 m de diamètre (rayon max 1,05 m), jamais hors des murs
+		var r := 0.25 + k * 0.80
+		mi.scale = Vector3(r, 0.04, r)
+		(w["mat"] as StandardMaterial3D).albedo_color = Color(0.13, 0.83, 0.93, 0.42 * (1.0 - k))
 	if _smoke_ring != null:
 		var pulse := 0.5 + 0.5 * sin(now * 3.0)
 		var rad := float(_smoke["radius"])
-		(_smoke_ring.material_override as StandardMaterial3D).albedo_color = Color(1, 0.2, 0.2, 0.35 + 0.4 * pulse)
-		_smoke_ring.scale = Vector3(rad * (0.97 + 0.03 * pulse), 0.05, rad * (0.97 + 0.03 * pulse))
+		(_smoke_ring.material_override as StandardMaterial3D).albedo_color = Color(0.95, 0.22, 0.22, 0.26 + 0.20 * pulse)
+		_smoke_ring.scale = Vector3(rad * (0.98 + 0.02 * pulse), 0.04, rad * (0.98 + 0.02 * pulse))
 	if _click_marker != null and _click_marker.visible:
 		_click_marker.scale = Vector3.ONE * (1.0 + 0.12 * sin(now * 5.0))
 
@@ -2585,26 +3240,25 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud.add_child(root)
 
-	# --- barre du haut -------------------------------------------------
+	# --- barre du haut compacte (1 seule ligne, 88%+ de viewport libre) ----
 	var top := _panel()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.offset_left = 12
 	top.offset_right = -12
-	top.offset_top = 10
-	top.offset_bottom = 54
+	top.offset_top = 8
+	top.offset_bottom = 52
 	root.add_child(top)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 8)
 	top.add_child(row)
-	var title := _label("MARÉE v3", 16, CYAN)
-	title.add_theme_font_size_override("font_size", 16)
+	var title := _label("MARÉE v3", 15, CYAN)
 	row.add_child(title)
 	var badge := PanelContainer.new()
-	badge.add_theme_stylebox_override("panel", _style(Color(0.05, 0.2, 0.25, 0.9), CYAN, 6.0))
-	_status_lbl = _label("connexion…", 12, Color("#a5f3fc"))
+	badge.add_theme_stylebox_override("panel", _style(Color(0.05, 0.2, 0.25, 0.9), CYAN, 5.0))
+	_status_lbl = _label("connexion…", 11, Color("#a5f3fc"))
 	badge.add_child(_status_lbl)
 	row.add_child(badge)
-	_stats_lbl = _label("t 0 · 0:00 · évacués 0/0", 12, INK)
+	_stats_lbl = _label("t 0 · 0:00 · 0/0", 12, INK)
 	row.add_child(_stats_lbl)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2615,55 +3269,46 @@ func _build_hud() -> void:
 		row.add_child(pb)
 		_pills[mode] = pb
 	row.add_child(VSeparator.new())
-	_world_pick = _dropdown(150)
-	row.add_child(_world_pick)
-	_level_pick = _dropdown(60)
-	row.add_child(_level_pick)
-	_policy_pick = _dropdown(110)
-	row.add_child(_policy_pick)
-	_switch_btn = _button("Switch")
-	_switch_btn.pressed.connect(_on_switch_pressed)
-	_switch_btn.disabled = true
-	row.add_child(_switch_btn)
-	_world_pick.item_selected.connect(_on_world_picked)
-	_refresh_world_picker()
+	_lobby_btn = _button("Mondes (%d)" % maxi(_local_worlds.size(), 4))
+	_lobby_btn.add_theme_stylebox_override("normal", _style(Color(0.08, 0.26, 0.34, 0.95), CYAN, 7.0))
+	_lobby_btn.pressed.connect(func(): set_lobby_visible(_lobby == null or not _lobby.visible))
+	row.add_child(_lobby_btn)
+	_drawer_toggle = _button("▸ Crise")
+	_drawer_toggle.pressed.connect(_toggle_drawer)
+	row.add_child(_drawer_toggle)
 
-	# --- bandeau KPI -----------------------------------------------------
-	var kpi := _panel()
-	kpi.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	# --- micro-bandeau KPI discret en bas à gauche -------------------------
+	var kpi := _panel(false)
+	kpi.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	kpi.offset_left = 12
-	kpi.offset_right = -12
-	kpi.offset_top = 62
-	kpi.offset_bottom = 108
+	kpi.offset_right = 540
+	kpi.offset_top = -50
+	kpi.offset_bottom = -10
 	root.add_child(kpi)
 	var krow := HBoxContainer.new()
-	krow.add_theme_constant_override("separation", 6)
+	krow.add_theme_constant_override("separation", 10)
 	kpi.add_child(krow)
-	for def in [["I1", "I1 Consensus"], ["I2", "I2 Entropie"], ["I3", "I3 Évacués"],
-			["I5", "I5 Densité max"], ["I6", "I6 Écart croyance"], ["I7", "I7 Délai"]]:
+	for def in [["I1", "I1 Cons."], ["I2", "I2 Entr."], ["I3", "I3 Évac."],
+			["I5", "I5 Dens."], ["I6", "I6 Écart"], ["I7", "I7 Délai"]]:
 		var cell := VBoxContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.add_theme_constant_override("separation", 0)
-		cell.add_child(_label(def[1], 10, DIM))
-		var v := _label("—", 15, INK)
+		cell.add_child(_label(def[1], 9, DIM))
+		var v := _label("—", 13, INK)
 		cell.add_child(v)
 		_kpi_vals[def[0]] = v
 		krow.add_child(cell)
 
-	# --- tiroir directeur de crise ----------------------------------------
-	_drawer_toggle = _button("◂ Directeur de crise")
-	_drawer_toggle.position = Vector2(12, 116)
-	_drawer_toggle.custom_minimum_size = Vector2(300, 26)
-	_drawer_toggle.pressed.connect(_toggle_drawer)
-	root.add_child(_drawer_toggle)
+	# --- tiroir directeur de crise (REPLIÉ par défaut) ---------------------
 	_drawer = _panel()
-	_drawer.position = Vector2(12, 146)
+	_drawer.position = Vector2(12, 60)
 	_drawer.custom_minimum_size = Vector2(300, 0)
+	_drawer.visible = false
 	root.add_child(_drawer)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	_drawer.add_child(box)
-	box.add_child(_label("ANNONCE (PA)", 10, DIM))
+	box.add_child(_label("DIRECTEUR DE CRISE · ANNONCE (PA)", 10, CYAN))
 	_announce_edit = LineEdit.new()
 	_announce_edit.text = "Évacuation immédiate, sortie B"
 	_announce_edit.add_theme_font_size_override("font_size", 12)
@@ -2698,12 +3343,12 @@ func _build_hud() -> void:
 	_notes_lbl.custom_minimum_size = Vector2(280, 0)
 	box.add_child(_notes_lbl)
 
-	# --- dossier de l'agent ----------------------------------------------------
+	# --- dossier de l'agent (uniquement si sélectionné) --------------------
 	_dossier_panel = _panel()
 	_dossier_panel.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	_dossier_panel.offset_left = -360
+	_dossier_panel.offset_left = -352
 	_dossier_panel.offset_right = -12
-	_dossier_panel.offset_top = 116
+	_dossier_panel.offset_top = 60
 	_dossier_panel.offset_bottom = -12
 	_dossier_panel.visible = false
 	root.add_child(_dossier_panel)
@@ -2730,13 +3375,13 @@ func _build_hud() -> void:
 	_dossier_text.add_theme_font_size_override("bold_font_size", 12)
 	dbox.add_child(_dossier_text)
 
-	# --- bandeau d'annonce -----------------------------------------------------
+	# --- bandeau d'annonce -------------------------------------------------
 	_banner = _panel()
 	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_banner.offset_left = -240
 	_banner.offset_right = 240
-	_banner.offset_top = 118
-	_banner.offset_bottom = 156
+	_banner.offset_top = 60
+	_banner.offset_bottom = 98
 	_banner.modulate.a = 0.0
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	(_banner as BracketPanel).bracket = WARN
@@ -2745,12 +3390,229 @@ func _build_hud() -> void:
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner.add_child(_banner_lbl)
+
+	# --- lobby des 4 mondes & scénarios ------------------------------------
+	_build_lobby(root)
+	_refresh_world_picker()
+	_refresh_lobby()
 	_apply_live_state()
+
+
+func _build_lobby(root: Control) -> void:
+	var backdrop := ColorRect.new()
+	backdrop.name = "LobbyOverlay"
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.03, 0.05, 0.09, 0.52)
+	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(backdrop)
+	_lobby = backdrop
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.add_child(center)
+
+	var modal := _panel()
+	modal.custom_minimum_size = Vector2(880, 520)
+	modal.add_theme_stylebox_override("panel", _style(Color(0.045, 0.072, 0.118, 0.94), CYAN, 16.0))
+	center.add_child(modal)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 12)
+	modal.add_child(vbox)
+
+	# en-tête du lobby
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", 10)
+	vbox.add_child(hrow)
+	var hcol := VBoxContainer.new()
+	hcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hcol.add_theme_constant_override("separation", 2)
+	hcol.add_child(_label("MARÉE v3 — Observatoire Architectural Multi-Mondes", 19, CYAN))
+	hcol.add_child(_label("Choisissez un bâtiment, un niveau et une politique pour lancer la simulation en 3D.", 12, DIM))
+	hrow.add_child(hcol)
+	_lobby_status_lbl = _label("Mode Démo hors-ligne prêt", 12, Color("#a5f3fc"))
+	hrow.add_child(_lobby_status_lbl)
+	var close_btn := _button("✕ Fermer")
+	close_btn.pressed.connect(func(): set_lobby_visible(false))
+	hrow.add_child(close_btn)
+
+	# grille 2×2 des 4 cartes mondes
+	_lobby_grid = GridContainer.new()
+	_lobby_grid.columns = 2
+	_lobby_grid.add_theme_constant_override("h_separation", 14)
+	_lobby_grid.add_theme_constant_override("v_separation", 14)
+	_lobby_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(_lobby_grid)
+
+	# pied de page : sélecteur rapide (compatibilité WS switch_world)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 8)
+	vbox.add_child(foot)
+	foot.add_child(_label("Sélection rapide :", 11, DIM))
+	_world_pick = _dropdown(150)
+	foot.add_child(_world_pick)
+	_level_pick = _dropdown(65)
+	foot.add_child(_level_pick)
+	_policy_pick = _dropdown(105)
+	foot.add_child(_policy_pick)
+	_switch_btn = _button("Switch")
+	_switch_btn.pressed.connect(_on_switch_pressed)
+	_switch_btn.disabled = true
+	foot.add_child(_switch_btn)
+	_world_pick.item_selected.connect(_on_world_picked)
+	var fsp := Control.new()
+	fsp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(fsp)
+	foot.add_child(_label("Raccourcis : 1/2/3 étages · F suivre · Échap libérer · Home vue globale", 11, DIM))
+
+
+func set_lobby_visible(vis: bool) -> void:
+	if _lobby != null:
+		_lobby.visible = vis
+		if vis:
+			_refresh_lobby()
+
+
+func _merged_lobby_worlds() -> Array:
+	var preferred := ["mall_aubel", "museum_aubel", "station_aubel", "conference_aubel"]
+	var by_id: Dictionary = {}
+	for wid in _local_worlds:
+		var lw: Dictionary = _local_worlds[wid]
+		by_id[wid] = {
+			"id": wid,
+			"levels": lw["levels"],
+			"exits": lw["exits"],
+			"spaces": lw["spaces"],
+			"dims": lw["dims"],
+			"live": false,
+		}
+	for w in _available_worlds:
+		if typeof(w) != TYPE_DICTIONARY:
+			continue
+		var wd: Dictionary = w
+		var wid := _s(wd, "id")
+		if wid.is_empty() or wid == "hall_3":
+			continue
+		var entry: Dictionary = by_id.get(wid, {"id": wid, "levels": ["L0"], "exits": [], "spaces": 0, "dims": "—"})
+		if typeof(wd.get("levels")) == TYPE_ARRAY and not (wd["levels"] as Array).is_empty():
+			entry["levels"] = wd["levels"]
+		if wd.has("title"):
+			entry["title"] = str(wd["title"])
+		if wd.has("description"):
+			entry["description"] = str(wd["description"])
+		if typeof(wd.get("dimensions")) == TYPE_ARRAY and (wd["dimensions"] as Array).size() >= 2:
+			var dm: Array = wd["dimensions"]
+			entry["dims"] = "%d×%d m" % [int(round(float(dm[0]))), int(round(float(dm[1])))]
+		if typeof(wd.get("exits")) == TYPE_ARRAY and not (wd["exits"] as Array).is_empty():
+			entry["exits"] = wd["exits"]
+		if typeof(wd.get("spaces")) == TYPE_ARRAY and not (wd["spaces"] as Array).is_empty():
+			entry["spaces"] = (wd["spaces"] as Array).size()
+		entry["live"] = _live_or_open() and ("switch_world" in _caps)
+		by_id[wid] = entry
+	var out: Array = []
+	for pid in preferred:
+		if by_id.has(pid):
+			out.append(by_id[pid])
+	for k in by_id:
+		if not (str(k) in preferred):
+			out.append(by_id[k])
+	return out
+
+
+func _refresh_lobby() -> void:
+	if _lobby_grid == null:
+		return
+	for c in _lobby_grid.get_children():
+		c.queue_free()
+	_lobby_cards.clear()
+	var worlds := _merged_lobby_worlds()
+	var is_live := _live_or_open() and ("switch_world" in _caps)
+	if _lobby_status_lbl != null:
+		_lobby_status_lbl.text = "● Serveur Live connecté" if is_live else "○ Hors-ligne · Démo 60 agents"
+		_lobby_status_lbl.add_theme_color_override("font_color", GREEN if is_live else Color("#a5f3fc"))
+	if _lobby_btn != null:
+		_lobby_btn.text = "Mondes (%d)" % maxi(worlds.size(), 1)
+	for w in worlds:
+		var wid := str(w["id"])
+		var meta: Dictionary = WORLD_META.get(wid, {})
+		var title := _s(w, "title", _s(meta, "title", wid.capitalize().replace("_", " ")))
+		var badge_txt := _s(meta, "badge", "MODULAIRE")
+		var desc := _s(w, "description", _s(meta, "desc", "Environnement architectural MARÉE v3."))
+		var accent := Color(_s(meta, "accent", "#38bdf8"))
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var is_active := (wid == _world_id)
+		card.add_theme_stylebox_override("panel", _style(Color(0.07, 0.105, 0.165, 0.95), accent if is_active else SLATE, 12.0))
+		_lobby_grid.add_child(card)
+		var cb := VBoxContainer.new()
+		cb.add_theme_constant_override("separation", 6)
+		card.add_child(cb)
+		var top_r := HBoxContainer.new()
+		cb.add_child(top_r)
+		var tlbl := _label(title, 15, INK)
+		tlbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top_r.add_child(tlbl)
+		var bp := PanelContainer.new()
+		bp.add_theme_stylebox_override("panel", _style(Color(accent.r, accent.g, accent.b, 0.18), accent, 4.0))
+		bp.add_child(_label(badge_txt, 10, accent))
+		top_r.add_child(bp)
+		var dlbl := _label(desc, 11, DIM)
+		dlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		dlbl.custom_minimum_size = Vector2(360, 0)
+		cb.add_child(dlbl)
+		var ex_arr: Array = w.get("exits", [])
+		var ex_str := " · ".join(ex_arr.map(func(x): return str(x))) if not ex_arr.is_empty() else "A · B · C"
+		var sp_n := int(w.get("spaces", 0))
+		var info_txt := "%s · %d zones · Issues %s · 60 agents" % [str(w.get("dims", "—")), sp_n, ex_str]
+		cb.add_child(_label(info_txt, 11, Color("#cbd5e1")))
+		var ctrl_r := HBoxContainer.new()
+		ctrl_r.add_theme_constant_override("separation", 6)
+		cb.add_child(ctrl_r)
+		var lv_opt := _dropdown(62)
+		var lvs: Array = w.get("levels", ["L0"])
+		if lvs.is_empty():
+			lvs = ["L0"]
+		for l in lvs:
+			lv_opt.add_item(str(l))
+		ctrl_r.add_child(lv_opt)
+		var pol_opt := _dropdown(88)
+		for p in ["rules", "hybrid", "llm"]:
+			pol_opt.add_item(p)
+		ctrl_r.add_child(pol_opt)
+		var spc := Control.new()
+		spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ctrl_r.add_child(spc)
+		var launch_lbl := "Lancer (Live)" if bool(w.get("live", false)) else "Lancer (Démo)"
+		var lbtn := _button(launch_lbl)
+		lbtn.add_theme_stylebox_override("normal", _style(Color(accent.r * 0.25, accent.g * 0.25, accent.b * 0.25, 0.95), accent, 7.0))
+		lbtn.pressed.connect(_launch_from_lobby.bind(wid))
+		ctrl_r.add_child(lbtn)
+		_lobby_cards[wid] = {"level_opt": lv_opt, "policy_opt": pol_opt, "launch_btn": lbtn}
+
+
+func _launch_from_lobby(wid: String) -> void:
+	var lvl := "L0"
+	var pol := "rules"
+	if _lobby_cards.has(wid):
+		var c: Dictionary = _lobby_cards[wid]
+		var lo: OptionButton = c["level_opt"]
+		var po: OptionButton = c["policy_opt"]
+		if lo.selected >= 0 and lo.item_count > 0:
+			lvl = lo.get_item_text(lo.selected)
+		if po.selected >= 0 and po.item_count > 0:
+			pol = po.get_item_text(po.selected)
+	set_lobby_visible(false)
+	if _live_or_open() and ("switch_world" in _caps):
+		_demo = false
+		request_switch_world(wid, lvl, pol)
+	else:
+		_launch_demo_world(wid, lvl)
 
 
 func _toggle_drawer() -> void:
 	_drawer.visible = not _drawer.visible
-	_drawer_toggle.text = "◂ Directeur de crise" if _drawer.visible else "▸ Directeur de crise"
+	_drawer_toggle.text = "▾ Crise" if _drawer.visible else "▸ Crise"
 
 
 func _on_world_picked(_i: int) -> void:

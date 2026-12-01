@@ -1,0 +1,171 @@
+# ============================================================
+# station_aubel — Gare / Métro Multimodal de Port-Aubel (WorldSpec v3)
+#
+# Bâtiment de transit de plain-pied (L0, 52 x 26 m) structuré en 4 espaces :
+#   - S_CONCOURSE : grand hall voyageurs ouest (sortie A rue principale, 5.5 m)
+#   - S_PORTIQUES : zone centrale de contrôle / portiques formant goulot avec
+#                   îlots de tourniquets et kiosques (sortie D puits secours, 1.8 m)
+#   - S_QUAI_NORD : quai nord vers escalator est (sortie B escalator est, 3.0 m)
+#   - S_QUAI_SUD  : quai sud vers souterrain (sortie C tunnel sud, 2.0 m)
+#
+# Quatre sorties asymétriques et îlots centraux reproduisant la compression
+# aux lignes de contrôle lors d'un départ de feu sur quai (F_QUAI).
+# ============================================================
+id: station_aubel
+version: 3
+schema: 3.0.0
+units: m
+coordinate_system: Z_UP
+
+levels:
+  - id: L0
+    name: Hall Voyageurs & Quais
+    elevation: 0.0
+    height: 4.8
+    outline: [[0, 0], [52, 0], [52, 26], [0, 26]]
+    holes: []
+
+    spaces:
+      - id: S_CONCOURSE
+        kind: hall
+        polygon: [[0, 0], [20, 0], [20, 26], [0, 26]]
+        occupancy: 140
+
+      - id: S_PORTIQUES
+        kind: passage
+        polygon: [[20, 0], [32, 0], [32, 26], [20, 26]]
+        occupancy: 90
+
+      - id: S_QUAI_SUD
+        kind: passage
+        polygon: [[32, 0], [52, 0], [52, 13], [32, 13]]
+        occupancy: 110
+
+      - id: S_QUAI_NORD
+        kind: passage
+        polygon: [[32, 13], [52, 13], [52, 26], [32, 26]]
+        occupancy: 110
+
+    portals:
+      - id: P_CONCOURSE_PORTIQUES
+        between: [S_CONCOURSE, S_PORTIQUES]
+        segment: [[20, 10.5], [20, 15.5]]
+        width: 5.0
+        state: open
+        capacity_p_s: 1.3
+
+      - id: P_PORTIQUES_QUAI_SUD
+        between: [S_PORTIQUES, S_QUAI_SUD]
+        segment: [[32, 5.0], [32, 9.0]]
+        width: 4.0
+        state: open
+        capacity_p_s: 1.3
+
+      - id: P_PORTIQUES_QUAI_NORD
+        between: [S_PORTIQUES, S_QUAI_NORD]
+        segment: [[32, 17.0], [32, 21.0]]
+        width: 4.0
+        state: open
+        capacity_p_s: 1.3
+
+      - id: P_QUAIS_PASSERELLE
+        between: [S_QUAI_SUD, S_QUAI_NORD]
+        segment: [[40, 13], [44, 13]]
+        width: 4.0
+        state: open
+        capacity_p_s: 1.3
+
+    exits:
+      # A : grande ouverture sur le parvis / rue principale (5.5 m)
+      - id: A
+        segment: [[7.25, 0], [12.75, 0]]
+        width: 5.5
+        to: outside
+
+      # B : batterie d'escalators est en bout de quai nord (3.0 m)
+      - id: B
+        segment: [[52, 18.0], [52, 21.0]]
+        width: 3.0
+        to: outside
+
+      # C : tunnel piétonnier sud depuis le quai sud (2.0 m)
+      - id: C
+        segment: [[41.0, 0], [43.0, 0]]
+        width: 2.0
+        to: outside
+
+      # D : issue de secours nord au droit de la salle des portiques (1.8 m)
+      - id: D
+        segment: [[25.1, 26], [26.9, 26]]
+        width: 1.8
+        to: outside
+
+    obstacles:
+      # S_CONCOURSE : commerces de gare et automates de billetterie
+      - id: O_BOUTIQUE_PRESSE
+        polygon: [[3, 18], [11, 18], [11, 23], [3, 23]]
+        height: 3.2
+        kind: boutique
+
+      - id: O_CAFE_GARE
+        polygon: [[3, 4], [9, 4], [9, 9], [3, 9]]
+        height: 3.2
+        kind: boutique
+
+      - id: O_AUTOMATES
+        polygon: [[13, 19], [17, 19], [17, 22], [13, 22]]
+        height: 2.1
+        kind: kiosque
+
+      # S_PORTIQUES : îlots de tourniquets et guichets encadrant les couloirs de validation
+      - id: O_KIOSQUE_BILLETS
+        polygon: [[23, 3.5], [29, 3.5], [29, 7.5], [23, 7.5]]
+        height: 2.6
+        kind: kiosque
+
+      - id: O_PORTIQUE_SUD
+        polygon: [[24.5, 8.5], [27.5, 8.5], [27.5, 10.5], [24.5, 10.5]]
+        height: 1.2
+        kind: partition
+
+      - id: O_PORTIQUE_NORD
+        polygon: [[24.5, 15.5], [27.5, 15.5], [27.5, 17.5], [24.5, 17.5]]
+        height: 1.2
+        kind: partition
+
+      - id: O_KIOSQUE_INFO
+        polygon: [[23.5, 19.5], [28.5, 19.5], [28.5, 22.5], [23.5, 22.5]]
+        height: 1.3
+        kind: desk
+
+      # S_QUAI_SUD : abri vitré et banquette d'attente
+      - id: O_ABRI_SUD
+        polygon: [[36, 5], [41, 5], [41, 8], [36, 8]]
+        height: 2.4
+        kind: vitrine
+
+      - id: O_BANC_SUD
+        polygon: [[45, 5.5], [48, 5.5], [48, 7.5], [45, 7.5]]
+        height: 0.6
+        kind: banc
+
+      # S_QUAI_NORD : abri vitré et banquette d'attente
+      - id: O_ABRI_NORD
+        polygon: [[36, 18], [41, 18], [41, 21], [36, 21]]
+        height: 2.4
+        kind: vitrine
+
+      - id: O_BANC_NORD
+        polygon: [[44, 22], [47, 22], [47, 24], [44, 24]]
+        height: 0.6
+        kind: banc
+
+vertical: []
+
+hazards:
+  - id: F_QUAI
+    kind: fire
+    level: L0
+    position: [43, 17]
+    hrr_kw: [[0, 0], [60, 280], [300, 950]]
+    soot_yield: 0.08

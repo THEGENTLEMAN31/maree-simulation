@@ -2,15 +2,16 @@
   "version": 1,
   "generated": "2026-11-25",
   "scope": "Assets intérieurs (centre commercial / musée) — téléchargés, jamais générés",
-  "total_assets": 31,
-  "total_files": 73,
+  "total_assets": 39,
+  "total_files": 81,
   "license_summary": {
-    "CC0-1.0": 31
+    "CC0-1.0": 39
   },
   "sources": [
     "https://polyhaven.com/",
     "https://ambientcg.com/",
-    "https://kenney.nl/assets"
+    "https://kenney.nl/assets",
+    "https://quaternius.com/"
   ],
   "assets": [
     {
@@ -538,6 +539,142 @@
       "usage_prevu": "Palette de texture partagée pour les modèles Kenney Mini Characters.",
       "pack": "mini-characters-1",
       "source_archive": "https://kenney.nl/assets/mini-characters-1",
+      "source_entry": "Models/GLB format/Textures/colormap.png"
+    },
+    {
+      "id": "quaternius_worker_m",
+      "path": "models/characters/quaternius_worker_m.glb",
+      "files": [
+        "models/characters/quaternius_worker_m.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Quaternius (Tomás Laulhé)",
+      "source": "https://quaternius.com/packs/ultimatemodularcharacters.html",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Humanoïde adulte articulé CC0 (proportions réalistes 1:7,3, gilet haute visibilité) pour les agents sécurité / encadrants.",
+      "pack": "ultimatemodularcharacters",
+      "source_archive": "https://drive.google.com/drive/folders/1USAAquX2JJWuA2m6zol0KUkFe3UkZ8zX",
+      "source_entry": "Individual Characters/glTF/Worker.gltf"
+    },
+    {
+      "id": "quaternius_suit_m",
+      "path": "models/characters/quaternius_suit_m.glb",
+      "files": [
+        "models/characters/quaternius_suit_m.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Quaternius (Tomás Laulhé)",
+      "source": "https://quaternius.com/packs/ultimatemodularcharacters.html",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Humanoïde adulte articulé CC0 (proportions réalistes 1:7,3, tenue de ville / costume) pour les agents habitués / personnel.",
+      "pack": "ultimatemodularcharacters",
+      "source_archive": "https://drive.google.com/drive/folders/1USAAquX2JJWuA2m6zol0KUkFe3UkZ8zX",
+      "source_entry": "Individual Characters/glTF/Suit.gltf"
+    },
+    {
+      "id": "quaternius_casual_m",
+      "path": "models/characters/quaternius_casual_m.glb",
+      "files": [
+        "models/characters/quaternius_casual_m.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Quaternius (Tomás Laulhé)",
+      "source": "https://quaternius.com/packs/ultimatemodularcharacters.html",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Humanoïde adulte articulé CC0 (proportions réalistes 1:7,3, sweat décontracté) pour les agents visiteurs / usagers.",
+      "pack": "ultimatemodularcharacters",
+      "source_archive": "https://drive.google.com/drive/folders/1USAAquX2JJWuA2m6zol0KUkFe3UkZ8zX",
+      "source_entry": "Individual Characters/glTF/Casual_Hoodie.gltf"
+    },
+    {
+      "id": "quaternius_casual_f",
+      "path": "models/characters/quaternius_casual_f.glb",
+      "files": [
+        "models/characters/quaternius_casual_f.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Quaternius (Tomás Laulhé)",
+      "source": "https://quaternius.com/packs/ultimatemodularwomen.html",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Humanoïde adulte articulée CC0 (proportions réalistes 1:7,3, tenue décontractée) pour les agents famille / visiteurs.",
+      "pack": "ultimatemodularwomen",
+      "source_archive": "https://drive.google.com/drive/folders/1720N9IGyQHXYvtvZJzazhxtTTlz-y2Vf",
+      "source_entry": "Individual Characters/glTF/Casual.gltf"
+    },
+    {
+      "id": "quaternius_suit_f",
+      "path": "models/characters/quaternius_suit_f.glb",
+      "files": [
+        "models/characters/quaternius_suit_f.glb"
+      ],
+      "category": "personnages",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Quaternius (Tomás Laulhé)",
+      "source": "https://quaternius.com/packs/ultimatemodularwomen.html",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Humanoïde adulte articulée CC0 (proportions réalistes 1:7,3, tailleur) pour les agents habitués / conférenciers.",
+      "pack": "ultimatemodularwomen",
+      "source_archive": "https://drive.google.com/drive/folders/1720N9IGyQHXYvtvZJzazhxtTTlz-y2Vf",
+      "source_entry": "Individual Characters/glTF/Suit.gltf"
+    },
+    {
+      "id": "modular-buildings-colormap",
+      "path": "models/kenney/modular-buildings/Textures/colormap.png",
+      "files": [
+        "models/kenney/modular-buildings/Textures/colormap.png"
+      ],
+      "category": "vitrines_verre",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Kenney (Kenney Vleugels)",
+      "source": "https://kenney.nl/assets/modular-buildings",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Palette de texture partagée pour le pack Kenney modular-buildings.",
+      "pack": "modular-buildings",
+      "source_archive": "https://kenney.nl/assets/modular-buildings",
+      "source_entry": "Models/GLB format/Textures/colormap.png"
+    },
+    {
+      "id": "building-kit-colormap",
+      "path": "models/kenney/building-kit/Textures/colormap.png",
+      "files": [
+        "models/kenney/building-kit/Textures/colormap.png"
+      ],
+      "category": "circulation",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Kenney (Kenney Vleugels)",
+      "source": "https://kenney.nl/assets/building-kit",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Palette de texture partagée pour le pack Kenney building-kit.",
+      "pack": "building-kit",
+      "source_archive": "https://kenney.nl/assets/building-kit",
+      "source_entry": "Models/GLB format/Textures/colormap.png"
+    },
+    {
+      "id": "platformer-kit-colormap",
+      "path": "models/kenney/platformer-kit/Textures/colormap.png",
+      "files": [
+        "models/kenney/platformer-kit/Textures/colormap.png"
+      ],
+      "category": "circulation",
+      "license": "CC0-1.0",
+      "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "author": "Kenney (Kenney Vleugels)",
+      "source": "https://kenney.nl/assets/platformer-kit",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Palette de texture partagée pour le pack Kenney platformer-kit.",
+      "pack": "platformer-kit",
+      "source_archive": "https://kenney.nl/assets/platformer-kit",
       "source_entry": "Models/GLB format/Textures/colormap.png"
     }
   ]

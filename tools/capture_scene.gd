@@ -18,6 +18,8 @@ extends SceneTree
 ##   MAREE_CAMERA_MODE                  overview | followup | closeup (scène 3D)
 ##   MAREE_SELECT_AGENT                 ex. A01 : sélectionne l'agent (scène 3D)
 ##   MAREE_SWITCH_WORLD                 ex. museum_aubel : change de monde (scène 3D)
+##   MAREE_SKIP_LOBBY=1                 masque le lobby (implicite pendant capture)
+##   MAREE_SHOW_LOBBY=1                 affiche le lobby des 4 mondes pour capture
 ##
 ## Le client lit aussi MAREE_WS_URL et MAREE_SELECT (voir scripts/main.gd).
 
@@ -74,6 +76,8 @@ func _initialize() -> void:
 		push_error("capture : %s introuvable" % scene_path)
 		quit(1)
 		return
+	if OS.get_environment("MAREE_SHOW_LOBBY") != "1":
+		OS.set_environment("MAREE_SKIP_LOBBY", "1")
 	_scene_node = scene.instantiate()
 	_target.add_child(_scene_node)
 	_want_world = OS.get_environment("MAREE_SWITCH_WORLD")

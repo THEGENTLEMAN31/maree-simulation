@@ -452,6 +452,14 @@ func _offline_world3d() -> void:
 	await process_frame
 	_check(w.has_method("build_world") and w.get("_world_root") != null, "3D : main.tscn charge world_3d.gd")
 	_check(load("res://scenes/iso.tscn") != null and load("res://scenes/top.tscn") != null, "3D : iso.tscn et top.tscn restent chargeables")
+	# Environnement lumineux + brouillard atmosphérique + HUD propre + Lobby 4 mondes
+	_check(w._env != null and w._env.background_mode == Environment.BG_SKY and w._env.fog_enabled, "3D env : ciel procédural lumineux + fog actif")
+	_check(w._cam.fov <= 47.0, "3D caméra : FOV architectural serré (%.1f)" % w._cam.fov)
+	_check(not w._drawer.visible, "3D HUD : tiroir Directeur de crise replié par défaut")
+	_check(w._lobby != null and w._local_worlds.size() >= 4, "3D Lobby : 4 mondes locaux découverts (%d)" % w._local_worlds.size())
+	_check(w._lobby_cards.size() >= 4, "3D Lobby : 4 cartes mondes affichées (%d)" % w._lobby_cards.size())
+	w.set_lobby_visible(false)
+	_check(not w._lobby.visible, "3D Lobby : masquage propre")
 
 	# hello v3 + monde sélectionnable
 	w._handle(JSON.stringify({
@@ -491,6 +499,21 @@ func _offline_world3d() -> void:
 	var meshes: Array = []
 	w._find_nodes(w._world_root, "MeshInstance3D", meshes)
 	_check(meshes.size() > 60, "3D world mall : géométrie + mobilier instanciés (%d meshes)" % meshes.size())
+	_check(w._exterior_root.get_child_count() > 15, "3D parvis extérieur : plaza + passages + contexte (%d nœuds)" % w._exterior_root.get_child_count())
+	_check(w._d_dist < 48.0 * 0.9, "3D caméra : cadrage plein cadre (dist=%.1f)" % w._d_dist)
+	w.set_floor_mode("cut")
+	_check((w._level_nodes["L1"]["root"] as Node3D).visible and not (w._level_nodes["L1"]["walls"] as Node3D).visible, "3D coupe multi-étages : L1 visible en coupe translucide")
+
+	# mondes 3 & 4 : station_aubel + conference_aubel depuis leurs JSON embarqués
+	for extra_id in ["station_aubel", "conference_aubel"]:
+		var ep := "res://assets/world/%s.json" % extra_id
+		var ed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ep))
+		_check(typeof(ed) == TYPE_DICTIONARY, "3D JSON %s : fichier valide" % extra_id)
+		if typeof(ed) == TYPE_DICTIONARY:
+			(ed as Dictionary)["type"] = "world"
+			(ed as Dictionary)["world_id"] = extra_id
+			w._handle(JSON.stringify(ed))
+			_check(w._world_id == extra_id and w._exit_nodes.size() >= 3, "3D world %s : construit (%d issues)" % [extra_id, w._exit_nodes.size()])
 
 	# monde 2 : un musée, donné uniquement par les données de la trame
 	var museum := {
@@ -528,8 +551,10 @@ func _offline_world3d() -> void:
 	_check(a1.get_child_count() >= 3, "3D snapshot : corps + anneau + chevron")
 	await process_frame
 	await process_frame
-	# modèle Kenney ou repli articulé : un corps animable dans les deux cas
-	_check(a1.body.get_child_count() > 0, "3D personnage : corps instancié (glb Kenney ou repli)")
+	# modèle Quaternius adulte réaliste + 4 animations clés (Idle/Walk/Run/Wave)
+	_check(w._char_models.size() >= 5 and str(w._char_models[0]).begins_with("res://assets/models/characters/"), "3D personnages : 5 modèles adultes CC0 chargés (%d)" % w._char_models.size())
+	_check(a1.body.get_child_count() > 0, "3D personnage : corps instancié (Quaternius CC0)")
+	_check(a1.roles.has("idle") and a1.roles.has("walk") and a1.roles.has("sprint") and a1.roles.has("emote"), "3D personnage : animations Idle/Walk/Run/Wave liées")
 
 	# décision : croyance -> couleur de l'anneau
 	w._handle(JSON.stringify({"v": 3, "type": "decision", "agent": "1", "archetype": "famille", "action": "go_exit", "target": "B", "reason": "B est proche", "arm": "rules"}))
@@ -549,6 +574,12 @@ func _offline_world3d() -> void:
 	# message : onde de parole + bandeau PA
 	w._handle(JSON.stringify({"v": 3, "type": "message", "emitter": "1", "content": "Par ici"}))
 	_check(w._waves.size() == 1 and not w._speech_links.is_empty(), "3D message : onde de parole + arcs")
+	w._update_fx(0.5, 1.0)
+	if not w._waves.is_empty():
+		var w0: Dictionary = w._waves[0]
+		var wn: MeshInstance3D = w0["node"]
+		var wm: StandardMaterial3D = w0["mat"]
+		_check(wn.scale.x <= 1.2 and wm.albedo_color.a <= 0.45, "3D onde parole : sobre (r=%.2f, a=%.2f)" % [wn.scale.x, wm.albedo_color.a])
 	w._handle(JSON.stringify({"v": 3, "type": "message", "emitter": "autorite", "content": "Évacuez par A"}))
 	await process_frame
 	_check(w._announcement == "Évacuez par A" and w._banner.modulate.a > 0.5, "3D message autorité : bandeau PA affiché")

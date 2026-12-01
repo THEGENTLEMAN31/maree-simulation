@@ -1,10 +1,10 @@
-# CREDITS — assets intérieurs MARÉE (M-04)
+# CREDITS — assets intérieurs MARÉE (M-04 & v3)
 
-Date de constitution : 2026-11-25.
+Date de constitution : 2026-11-25 (complété le 2026-12-01).
 
-Tous les fichiers ci-dessous ont été **téléchargés** depuis Poly Haven, ambientCG
-ou Kenney. Aucun asset généré, aucun asset extérieur réutilisé, aucune image
-produite par un modèle. Les archives Kenney sont signées CC0 dans leur
+Tous les fichiers ci-dessous ont été **téléchargés** depuis Poly Haven, ambientCG,
+Kenney ou Quaternius. Aucun asset généré, aucun asset extérieur réutilisé, aucune image
+produite par un modèle. Les archives Kenney et Quaternius sont signées CC0 dans leur
 `License.txt` ; les métadonnées Poly Haven et ambientCG proviennent de leurs API.
 
 ## Assets logiques (une ligne par asset)
@@ -42,6 +42,14 @@ produite par un modèle. Les archives Kenney sont signées CC0 dans leur
 | `character-female-a` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
 | `character-female-b` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
 | `mini-characters-colormap` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `quaternius_worker_m` | 1 | Quaternius (Tomás Laulhé) | CC0-1.0 | <https://quaternius.com/packs/ultimatemodularcharacters.html> | 2026-12-01 |
+| `quaternius_suit_m` | 1 | Quaternius (Tomás Laulhé) | CC0-1.0 | <https://quaternius.com/packs/ultimatemodularcharacters.html> | 2026-12-01 |
+| `quaternius_casual_m` | 1 | Quaternius (Tomás Laulhé) | CC0-1.0 | <https://quaternius.com/packs/ultimatemodularcharacters.html> | 2026-12-01 |
+| `quaternius_casual_f` | 1 | Quaternius (Tomás Laulhé) | CC0-1.0 | <https://quaternius.com/packs/ultimatemodularwomen.html> | 2026-12-01 |
+| `quaternius_suit_f` | 1 | Quaternius (Tomás Laulhé) | CC0-1.0 | <https://quaternius.com/packs/ultimatemodularwomen.html> | 2026-12-01 |
+| `modular-buildings-colormap` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/modular-buildings> | 2026-12-01 |
+| `building-kit-colormap` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/building-kit> | 2026-12-01 |
+| `platformer-kit-colormap` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/platformer-kit> | 2026-12-01 |
 
 ## Fichiers téléchargés (une ligne par fichier)
 
@@ -120,7 +128,15 @@ produite par un modèle. Les archives Kenney sont signées CC0 dans leur
 | `models/kenney/mini-characters/character-female-a.glb` | `character-female-a` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
 | `models/kenney/mini-characters/character-female-b.glb` | `character-female-b` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
 | `models/kenney/mini-characters/Textures/colormap.png` | `mini-characters-colormap` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/mini-characters-1> | 2026-11-30 |
+| `models/characters/quaternius_worker_m.glb` | `quaternius_worker_m` | Quaternius (Tomás Laulhé) | CC0-1.0 | <https://quaternius.com/packs/ultimatemodularcharacters.html> | 2026-12-01 |
+| `models/characters/quaternius_suit_m.glb` | `quaternius_suit_m` | Quaternius (Tomás Laulhé) | CC0-1.0 | <https://quaternius.com/packs/ultimatemodularcharacters.html> | 2026-12-01 |
+| `models/characters/quaternius_casual_m.glb` | `quaternius_casual_m` | Quaternius (Tomás Laulhé) | CC0-1.0 | <https://quaternius.com/packs/ultimatemodularcharacters.html> | 2026-12-01 |
+| `models/characters/quaternius_casual_f.glb` | `quaternius_casual_f` | Quaternius (Tomás Laulhé) | CC0-1.0 | <https://quaternius.com/packs/ultimatemodularwomen.html> | 2026-12-01 |
+| `models/characters/quaternius_suit_f.glb` | `quaternius_suit_f` | Quaternius (Tomás Laulhé) | CC0-1.0 | <https://quaternius.com/packs/ultimatemodularwomen.html> | 2026-12-01 |
+| `models/kenney/modular-buildings/Textures/colormap.png` | `modular-buildings-colormap` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/modular-buildings> | 2026-12-01 |
+| `models/kenney/building-kit/Textures/colormap.png` | `building-kit-colormap` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/building-kit> | 2026-12-01 |
+| `models/kenney/platformer-kit/Textures/colormap.png` | `platformer-kit-colormap` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/platformer-kit> | 2026-12-01 |
 
 Licences : Poly Haven <https://polyhaven.com/license>, ambientCG
-<https://ambientcg.com/license>, CC0 1.0
+<https://ambientcg.com/license>, Quaternius <https://quaternius.com/>, CC0 1.0
 <https://creativecommons.org/publicdomain/zero/1.0/>.

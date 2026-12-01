@@ -1,0 +1,364 @@
+{
+  "id": "museum_aubel",
+  "version": 3,
+  "schema": "3.0.0",
+  "units": "m",
+  "levels": [
+    {
+      "id": "L0",
+      "name": "Rez-de-chaussée — Galeries",
+      "elevation": 0.0,
+      "height": 4.5,
+      "outline": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          44.0,
+          0.0
+        ],
+        [
+          44.0,
+          28.0
+        ],
+        [
+          0.0,
+          28.0
+        ]
+      ],
+      "holes": [],
+      "spaces": [
+        {
+          "id": "S_ENTREE",
+          "kind": "hall",
+          "polygon": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              18.0,
+              0.0
+            ],
+            [
+              18.0,
+              28.0
+            ],
+            [
+              0.0,
+              28.0
+            ]
+          ],
+          "occupancy": 120.0
+        },
+        {
+          "id": "S_GALERIE",
+          "kind": "galerie",
+          "polygon": [
+            [
+              18.0,
+              0.0
+            ],
+            [
+              30.0,
+              0.0
+            ],
+            [
+              30.0,
+              28.0
+            ],
+            [
+              18.0,
+              28.0
+            ]
+          ],
+          "occupancy": 80.0
+        },
+        {
+          "id": "S_ROTONDE",
+          "kind": "rotonde",
+          "polygon": [
+            [
+              30.0,
+              0.0
+            ],
+            [
+              44.0,
+              0.0
+            ],
+            [
+              44.0,
+              28.0
+            ],
+            [
+              30.0,
+              28.0
+            ]
+          ],
+          "occupancy": 100.0
+        }
+      ],
+      "portals": [
+        {
+          "id": "P_ENTREE_GALERIE",
+          "between": [
+            "S_ENTREE",
+            "S_GALERIE"
+          ],
+          "segment": [
+            [
+              18.0,
+              12.0
+            ],
+            [
+              18.0,
+              16.0
+            ]
+          ],
+          "width": 4.0
+        },
+        {
+          "id": "P_GALERIE_ROTONDE",
+          "between": [
+            "S_GALERIE",
+            "S_ROTONDE"
+          ],
+          "segment": [
+            [
+              30.0,
+              12.0
+            ],
+            [
+              30.0,
+              16.0
+            ]
+          ],
+          "width": 4.0
+        }
+      ],
+      "exits": [
+        {
+          "id": "A",
+          "segment": [
+            [
+              6.5,
+              0.0
+            ],
+            [
+              11.5,
+              0.0
+            ]
+          ],
+          "width": 5.0,
+          "to": "outside"
+        },
+        {
+          "id": "B",
+          "segment": [
+            [
+              22.75,
+              28.0
+            ],
+            [
+              25.25,
+              28.0
+            ]
+          ],
+          "width": 2.5,
+          "to": "outside"
+        },
+        {
+          "id": "C",
+          "segment": [
+            [
+              44.0,
+              13.25
+            ],
+            [
+              44.0,
+              14.75
+            ]
+          ],
+          "width": 1.5,
+          "to": "outside"
+        }
+      ],
+      "obstacles": [
+        {
+          "id": "O_ACCUEIL",
+          "polygon": [
+            [
+              4.0,
+              8.0
+            ],
+            [
+              8.0,
+              8.0
+            ],
+            [
+              8.0,
+              12.0
+            ],
+            [
+              4.0,
+              12.0
+            ]
+          ],
+          "height": 1.2,
+          "kind": "desk"
+        },
+        {
+          "id": "O_VESTIAIRE",
+          "polygon": [
+            [
+              4.0,
+              18.0
+            ],
+            [
+              10.0,
+              18.0
+            ],
+            [
+              10.0,
+              24.0
+            ],
+            [
+              4.0,
+              24.0
+            ]
+          ],
+          "height": 2.8,
+          "kind": "partition"
+        },
+        {
+          "id": "O_VITRINE_SUD",
+          "polygon": [
+            [
+              21.0,
+              4.0
+            ],
+            [
+              27.0,
+              4.0
+            ],
+            [
+              27.0,
+              8.0
+            ],
+            [
+              21.0,
+              8.0
+            ]
+          ],
+          "height": 2.0,
+          "kind": "vitrine"
+        },
+        {
+          "id": "O_VITRINE_NORD",
+          "polygon": [
+            [
+              21.0,
+              20.0
+            ],
+            [
+              27.0,
+              20.0
+            ],
+            [
+              27.0,
+              24.0
+            ],
+            [
+              21.0,
+              24.0
+            ]
+          ],
+          "height": 2.0,
+          "kind": "vitrine"
+        },
+        {
+          "id": "O_SOCLE_NORD",
+          "polygon": [
+            [
+              34.0,
+              18.0
+            ],
+            [
+              39.0,
+              18.0
+            ],
+            [
+              39.0,
+              23.0
+            ],
+            [
+              34.0,
+              23.0
+            ]
+          ],
+          "height": 1.5,
+          "kind": "socle"
+        },
+        {
+          "id": "O_SOCLE_SUD",
+          "polygon": [
+            [
+              34.0,
+              5.0
+            ],
+            [
+              39.0,
+              5.0
+            ],
+            [
+              39.0,
+              10.0
+            ],
+            [
+              34.0,
+              10.0
+            ]
+          ],
+          "height": 1.5,
+          "kind": "socle"
+        },
+        {
+          "id": "O_BANC",
+          "polygon": [
+            [
+              41.0,
+              4.0
+            ],
+            [
+              43.0,
+              4.0
+            ],
+            [
+              43.0,
+              8.0
+            ],
+            [
+              41.0,
+              8.0
+            ]
+          ],
+          "height": 0.5,
+          "kind": "banc"
+        }
+      ]
+    }
+  ],
+  "vertical": [],
+  "hazards": [
+    {
+      "id": "F_SALLE",
+      "kind": "fire",
+      "level": "L0",
+      "position": [
+        24.0,
+        10.0
+      ]
+    }
+  ]
+}

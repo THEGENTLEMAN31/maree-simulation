@@ -52,6 +52,58 @@ DEFAULT_WORLD = "configs/world/mall_aubel.yaml"
 DEFAULT_SMOKE_TICK = 8
 
 
+WORLD_META: dict[str, tuple[str, str]] = {
+    "mall_aubel": (
+        "Mall Aubel",
+        "Centre commercial sur 2 niveaux avec atrium central et escalators (48×32 m)",
+    ),
+    "museum_aubel": (
+        "Musée Aubel",
+        "Musée d'art de plain-pied avec galerie centrale en goulot et rotonde (44×28 m)",
+    ),
+    "station_aubel": (
+        "Gare / Métro Aubel",
+        "Hall de transit multimodal avec ligne de portiques et quais nord/sud (52×26 m)",
+    ),
+    "conference_aubel": (
+        "Centre de Conférences Aubel",
+        "Foyer vitré, grand auditorium avec scène/gradins et galerie latérale (46×30 m)",
+    ),
+    "hall_3": (
+        "Hall de Référence",
+        "Plan synthétique de validation à trois issues",
+    ),
+}
+
+
+def _world_entry(w: WorldSpec, path_str: str) -> dict[str, Any]:
+    title, description = WORLD_META.get(
+        w.id,
+        (w.id.replace("_", " ").title(), f"Monde modulaire v3 ({len(w.levels)} niveau(x))"),
+    )
+    dims: list[float] = [0.0, 0.0]
+    spaces: list[str] = []
+    exits: list[str] = []
+    if w.levels:
+        lv0 = w.levels[0]
+        xs = [pt[0] for pt in lv0.outline]
+        ys = [pt[1] for pt in lv0.outline]
+        if xs and ys:
+            dims = [round(max(xs) - min(xs), 1), round(max(ys) - min(ys), 1)]
+        spaces = [s.id for s in lv0.spaces]
+        exits = [e.id for e in lv0.exits]
+    return {
+        "id": w.id,
+        "path": path_str,
+        "title": title,
+        "description": description,
+        "levels": [lv.id for lv in w.levels],
+        "dimensions": dims,
+        "spaces": spaces,
+        "exits": exits,
+    }
+
+
 def discover_worlds(configs_dir: Path | str = "configs/world") -> list[dict[str, Any]]:
     """Découvre automatiquement les mondes v3 valides en YAML et les presets intégrés."""
     cdir = Path(configs_dir)
@@ -62,11 +114,7 @@ def discover_worlds(configs_dir: Path | str = "configs/world") -> list[dict[str,
         for p in sorted(cdir.glob("*.yaml")):
             try:
                 w = load(p)
-                worlds.append({
-                    "id": w.id,
-                    "path": str(p),
-                    "levels": [lv.id for lv in w.levels],
-                })
+                worlds.append(_world_entry(w, str(p)))
                 seen.add(w.id)
             except Exception:
                 # ignore silencieusement les plans v2 ou fichiers invalides
@@ -76,11 +124,7 @@ def discover_worlds(configs_dir: Path | str = "configs/world") -> list[dict[str,
             try:
                 w = load(p)
                 if w.id not in seen:
-                    worlds.append({
-                        "id": w.id,
-                        "path": str(p),
-                        "levels": [lv.id for lv in w.levels],
-                    })
+                    worlds.append(_world_entry(w, str(p)))
                     seen.add(w.id)
             except Exception:
                 pass
@@ -88,11 +132,7 @@ def discover_worlds(configs_dir: Path | str = "configs/world") -> list[dict[str,
     if "hall_3" not in seen:
         try:
             wh = build("hall_3")
-            worlds.append({
-                "id": "hall_3",
-                "path": "builtin:hall_3",
-                "levels": [lv.id for lv in wh.levels],
-            })
+            worlds.append(_world_entry(wh, "builtin:hall_3"))
         except Exception:
             pass
 

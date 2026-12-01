@@ -25,7 +25,7 @@ import numpy as np
 
 from maree.v3.adapters.physics import JuPedSimCrowd
 from maree.v3.api.frames import world_frame
-from maree.v3.api.server import serve_simulation
+from maree.v3.api.server import discover_worlds, serve_simulation
 from maree.v3.core.ports import PolicyName
 from maree.v3.sim.journal import world_hash
 from maree.v3.sim.orchestrator import Simulation, Timestep
@@ -37,8 +37,12 @@ from maree.v3.world.simartifact import build_sim_artifact
 PORT = 8897
 PORT_MALL = 8898
 PORT_SWITCH = 8899
+PORT_SWITCH_4PACK = 8900
 MALL_PATH = Path("configs/world/mall_aubel.yaml")
 MUSEUM_PATH = Path("configs/world/museum_aubel.yaml")
+STATION_PATH = Path("configs/world/station_aubel.yaml")
+CONFERENCE_PATH = Path("configs/world/conference_aubel.yaml")
+ALL_WORLD_PATHS = (MALL_PATH, MUSEUM_PATH, STATION_PATH, CONFERENCE_PATH)
 
 
 def _run() -> None:
@@ -273,7 +277,7 @@ def test_museum_aubel_loads_validates_and_spawns_60_agents_cleanly() -> None:
 
 
 def test_world_frame_structure_enrichie_avec_geometrie_complete() -> None:
-    for path in (MALL_PATH, MUSEUM_PATH):
+    for path in ALL_WORLD_PATHS:
         w = load(path)
         frame = world_frame(w, world_hash(w))
         assert frame["type"] == "world"
@@ -299,6 +303,100 @@ def test_world_frame_structure_enrichie_avec_geometrie_complete() -> None:
                 assert "id" in sp and "kind" in sp and "polygon" in sp
             for hz in lv_frame["hazards"]:
                 assert "id" in hz and "position" in hz
+
+
+def test_discover_worlds_finds_all_4_yaml_worlds_and_hall_3() -> None:
+    discovered = discover_worlds()
+    by_id = {w["id"]: w for w in discovered}
+    expected_ids = {
+        "mall_aubel",
+        "museum_aubel",
+        "station_aubel",
+        "conference_aubel",
+        "hall_3",
+    }
+    assert expected_ids.issubset(by_id.keys()), by_id.keys()
+
+    assert by_id["mall_aubel"]["levels"] == ["L0", "L1"]
+    assert by_id["mall_aubel"]["dimensions"] == [48.0, 32.0]
+    assert by_id["museum_aubel"]["dimensions"] == [44.0, 28.0]
+    assert by_id["station_aubel"]["dimensions"] == [52.0, 26.0]
+    assert by_id["conference_aubel"]["dimensions"] == [46.0, 30.0]
+
+    for wid in ("mall_aubel", "museum_aubel", "station_aubel", "conference_aubel"):
+        entry = by_id[wid]
+        assert entry["title"]
+        assert entry["description"]
+        assert len(entry["spaces"]) >= 2
+        assert len(entry["exits"]) >= 3
+        exported = Path("godot/project/assets/world") / f"{wid}.json"
+        assert exported.is_file(), f"Missing exported Godot JSON: {exported}"
+        payload = json.loads(exported.read_text(encoding="utf-8"))
+        assert payload["id"] == wid
+        assert [lv["id"] for lv in payload["levels"]] == entry["levels"]
+
+
+def test_station_and_conference_aubel_spawn_60_agents_cleanly() -> None:
+    station = load(STATION_PATH)
+    assert station.id == "station_aubel"
+    lv_st = station.level("L0")
+    assert {s.id for s in lv_st.spaces} == {
+        "S_CONCOURSE",
+        "S_PORTIQUES",
+        "S_QUAI_SUD",
+        "S_QUAI_NORD",
+    }
+    assert [(e.id, e.width) for e in lv_st.exits] == [
+        ("A", 5.5),
+        ("B", 3.0),
+        ("C", 2.0),
+        ("D", 1.8),
+    ]
+    assert [h.id for h in station.hazards] == ["F_QUAI"]
+
+    conference = load(CONFERENCE_PATH)
+    assert conference.id == "conference_aubel"
+    lv_cf = conference.level("L0")
+    assert {s.id for s in lv_cf.spaces} == {
+        "S_FOYER",
+        "S_AUDITORIUM",
+        "S_COULOIR",
+    }
+    assert [(e.id, e.width) for e in lv_cf.exits] == [
+        ("A", 6.0),
+        ("B", 3.0),
+        ("C", 2.0),
+        ("D", 2.5),
+    ]
+    assert [h.id for h in conference.hazards] == ["F_SCENE"]
+
+    for idx, world in enumerate((station, conference), start=13):
+        lvl = world.level("L0")
+        graph = NavigationGraph(world)
+        art = build_sim_artifact(world, graph, np.random.default_rng(idx), spawn_per_space=6)
+        physics = JuPedSimCrowd(
+            walkable=art.levels["L0"].walkable,
+            exits={e.id: e.segment for e in lvl.exits},
+            seed=idx,
+        )
+        sim = Simulation(
+            seed=idx,
+            policy=PolicyName.RULES,
+            run_id=f"e2e_{world.id}",
+            speaking=True,
+            physics=physics,
+            physics_steps_per_tick=40,
+            tick_seconds=2.0,
+        ).build(world)
+        all_exits = frozenset(e.id for e in lvl.exits)
+        sim.spawn("visiteur", 33, frozenset({"A"}), level="L0")
+        sim.spawn("habitue", 12, all_exits, level="L0")
+        sim.spawn("famille", 9, frozenset({"A"}), level="L0")
+        sim.spawn("agent_de_securite", 6, all_exits, level="L0")
+        assert len(sim.scene.instances) == 60
+        assert len(physics.positions()) == 60
+        sim.run([Timestep(0), Timestep(1), Timestep(2)])
+        assert len(physics.positions()) <= 60
 
 
 def test_live_ws_switch_world_mall_to_museum() -> None:
@@ -403,4 +501,167 @@ def test_live_ws_switch_world_mall_to_museum() -> None:
     assert any(len(s.get("agents", {})) == 60 for s in snapshots)
 
     assert types[-1] == "end"
+
+
+def test_live_ws_switch_world_station_and_conference() -> None:
+    async def scenario() -> list[dict[str, object]]:
+        world_mall = load(MALL_PATH)
+        graph_mall = NavigationGraph(world_mall)
+        art_mall = build_sim_artifact(
+            world_mall, graph_mall, np.random.default_rng(7), spawn_per_space=6
+        )
+        physics_mall = JuPedSimCrowd(
+            walkable=art_mall.levels["L0"].walkable,
+            exits={e.id: e.segment for e in world_mall.level("L0").exits},
+            seed=7,
+        )
+        sim_mall = Simulation(
+            seed=7,
+            policy=PolicyName.RULES,
+            run_id="e2e_4pack_switch",
+            speaking=True,
+            physics=physics_mall,
+            physics_steps_per_tick=40,
+            tick_seconds=2.0,
+        ).build(world_mall)
+        sim_mall.spawn("visiteur", 4, frozenset({"A"}), level="L0")
+        steps_mall = [Timestep(t) for t in range(0, 10)]
+
+        def fast_builder(
+            *,
+            world_spec: str,
+            level: str = "L0",
+            n_agents: int = 60,
+            policy: str = "rules",
+        ) -> tuple[Simulation, list[Timestep]]:
+            from maree.v3.api.server import build_simulation
+
+            return build_simulation(
+                world_spec=world_spec,
+                level=level,
+                n_agents=n_agents,
+                ticks=6,
+                policy=policy,
+            )
+
+        server = asyncio.create_task(
+            serve_simulation(
+                sim_mall,
+                steps_mall,
+                port=PORT_SWITCH_4PACK,
+                tick_ms=10.0,
+                wait_client=True,
+                hold_s=0.4,
+                world_builder=fast_builder,
+            )
+        )
+        await asyncio.sleep(0.3)
+
+        from websockets.asyncio.client import connect
+
+        frames: list[dict[str, object]] = []
+        async with connect(f"ws://127.0.0.1:{PORT_SWITCH_4PACK}") as ws:
+            first_frame = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
+            frames.append(first_frame)
+            assert first_frame.get("type") == "hello"
+            avail_ids = {w["id"] for w in first_frame["available_worlds"]}
+            assert {
+                "mall_aubel",
+                "museum_aubel",
+                "station_aubel",
+                "conference_aubel",
+                "hall_3",
+            }.issubset(avail_ids)
+
+            second_frame = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
+            frames.append(second_frame)
+            assert second_frame.get("type") == "world"
+
+            # 1) Switch to station_aubel
+            await ws.send(
+                json.dumps(
+                    {
+                        "type": "switch_world",
+                        "world": "station_aubel",
+                        "level": "L0",
+                        "agents": 60,
+                        "policy": "rules",
+                    }
+                )
+            )
+            station_snapshot_seen = False
+            while True:
+                frame = json.loads(await asyncio.wait_for(ws.recv(), timeout=20))
+                frames.append(frame)
+                if (
+                    frame.get("type") == "snapshot"
+                    and str(frame.get("run_id", "")).startswith("serve_station_aubel")
+                ):
+                    station_snapshot_seen = True
+                    break
+            assert station_snapshot_seen
+
+            # 2) Switch live from station_aubel -> conference_aubel
+            await ws.send(
+                json.dumps(
+                    {
+                        "type": "switch_world",
+                        "world": "conference_aubel",
+                        "level": "L0",
+                        "agents": 60,
+                        "policy": "rules",
+                    }
+                )
+            )
+            while True:
+                frame = json.loads(await asyncio.wait_for(ws.recv(), timeout=20))
+                frames.append(frame)
+                if (
+                    frame.get("type") == "end"
+                    and str(frame.get("run_id", "")).startswith("serve_conference_aubel")
+                ):
+                    break
+
+        await asyncio.wait_for(server, timeout=15)
+        return frames
+
+    frames = asyncio.run(scenario())
+    acks = [
+        f
+        for f in frames
+        if f.get("type") == "ack" and f.get("queued", {}).get("kind") == "switch_world"
+    ]
+    assert [a["queued"]["world"] for a in acks] == ["station_aubel", "conference_aubel"]
+
+    station_worlds = [
+        f for f in frames if f.get("type") == "world" and f.get("world_id") == "station_aubel"
+    ]
+    assert station_worlds
+    assert {s["id"] for s in station_worlds[0]["levels"][0]["spaces"]} == {
+        "S_CONCOURSE",
+        "S_PORTIQUES",
+        "S_QUAI_SUD",
+        "S_QUAI_NORD",
+    }
+    assert [e["id"] for e in station_worlds[0]["levels"][0]["exits"]] == ["A", "B", "C", "D"]
+
+    conf_worlds = [
+        f for f in frames if f.get("type") == "world" and f.get("world_id") == "conference_aubel"
+    ]
+    assert conf_worlds
+    assert {s["id"] for s in conf_worlds[0]["levels"][0]["spaces"]} == {
+        "S_FOYER",
+        "S_AUDITORIUM",
+        "S_COULOIR",
+    }
+    assert [e["id"] for e in conf_worlds[0]["levels"][0]["exits"]] == ["A", "B", "C", "D"]
+
+    conf_snaps = [
+        f
+        for f in frames
+        if f.get("type") == "snapshot"
+        and str(f.get("run_id", "")).startswith("serve_conference_aubel")
+    ]
+    assert conf_snaps and any(len(s.get("agents", {})) == 60 for s in conf_snaps)
+
 
