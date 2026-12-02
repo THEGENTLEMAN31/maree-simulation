@@ -1,13 +1,12 @@
 # ============================================================
 # museum_aubel — Musée d'Art et d'Histoire de Port-Aubel (WorldSpec v3)
 #
-# Bâtiment de plain-pied (L0, 44 x 28 m) comprenant 3 espaces majeurs :
-#   - S_ENTREE  : grand hall d'accueil et billetterie (sortie A, 5.0 m)
-#   - S_GALERIE : galerie centrale avec vitrines formant goulot (sortie B, 2.5 m)
-#   - S_ROTONDE : aile des sculptures et rotonde (sortie C, 1.5 m)
-#
-# Trois sorties asymétriques pour reproduire la dynamique de goulot
-# et le guidage d'évacuation d'urgence.
+# Bâtiment architectural en ailes décalées + rotonde octogonale à échelle
+# réelle (64 x 42 m, plain-pied L0, hauteur sous plafond 5.0 m) comprenant
+# 3 espaces séparés par de vrais murs de galerie percés de portails de 6.0 m :
+#   - S_ENTREE  : pavillon d'accueil chanfreiné (sortie A sud, 5.0 m)
+#   - S_GALERIE : aile centrale en retrait avec vitrines (sortie B nord, 2.5 m)
+#   - S_ROTONDE : rotonde octogonale des sculptures (sortie C est, 1.5 m)
 # ============================================================
 id: museum_aubel
 version: 3
@@ -17,96 +16,139 @@ coordinate_system: Z_UP
 
 levels:
   - id: L0
-    name: Rez-de-chaussée — Galeries
+    name: Rez-de-chaussée — Galeries & Rotonde
     elevation: 0.0
-    height: 4.5
-    outline: [[0, 0], [44, 0], [44, 28], [0, 28]]
+    height: 5.0
+    outline:
+      - [0, 4]
+      - [4, 0]
+      - [22, 0]
+      - [22, 5]
+      - [44, 5]
+      - [44, 2]
+      - [58, 2]
+      - [64, 8]
+      - [64, 34]
+      - [58, 40]
+      - [44, 40]
+      - [44, 42]
+      - [22, 42]
+      - [22, 38]
+      - [4, 38]
+      - [0, 34]
     holes: []
 
     spaces:
       - id: S_ENTREE
         kind: hall
-        polygon: [[0, 0], [18, 0], [18, 28], [0, 28]]
-        occupancy: 120
+        polygon: [[0, 4], [4, 0], [22, 0], [22, 38], [4, 38], [0, 34]]
+        occupancy: 160
 
       - id: S_GALERIE
         kind: galerie
-        polygon: [[18, 0], [30, 0], [30, 28], [18, 28]]
-        occupancy: 80
+        polygon: [[22, 5], [44, 5], [44, 42], [22, 42]]
+        occupancy: 120
 
       - id: S_ROTONDE
         kind: rotonde
-        polygon: [[30, 0], [44, 0], [44, 28], [30, 28]]
-        occupancy: 100
+        polygon: [[44, 2], [58, 2], [64, 8], [64, 34], [58, 40], [44, 40]]
+        occupancy: 140
 
     portals:
       - id: P_ENTREE_GALERIE
         between: [S_ENTREE, S_GALERIE]
-        segment: [[18, 12], [18, 16]]
-        width: 4.0
+        segment: [[22, 18], [22, 24]]
+        width: 6.0
         state: open
         capacity_p_s: 1.3
 
       - id: P_GALERIE_ROTONDE
         between: [S_GALERIE, S_ROTONDE]
-        segment: [[30, 12], [30, 16]]
-        width: 4.0
+        segment: [[44, 18], [44, 24]]
+        width: 6.0
         state: open
         capacity_p_s: 1.3
 
     exits:
       - id: A
-        segment: [[6.5, 0], [11.5, 0]]
+        segment: [[10.5, 0], [15.5, 0]]
         width: 5.0
         to: outside
 
       - id: B
-        segment: [[22.75, 28], [25.25, 28]]
+        segment: [[31.75, 42], [34.25, 42]]
         width: 2.5
         to: outside
 
       - id: C
-        segment: [[44, 13.25], [44, 14.75]]
+        segment: [[64, 20.25], [64, 21.75]]
         width: 1.5
         to: outside
 
     obstacles:
+      # --- Cloisons structurales S_ENTREE / S_GALERIE (portail 6.0 m) ---
+      - id: O_MUR_ENTREE_S
+        polygon: [[21.6, 5.0], [22.0, 5.0], [22.0, 17.6], [21.6, 17.6]]
+        height: 5.0
+        kind: partition
+
+      - id: O_MUR_ENTREE_N
+        polygon: [[21.6, 24.4], [22.0, 24.4], [22.0, 38.0], [21.6, 38.0]]
+        height: 5.0
+        kind: partition
+
       # S_ENTREE : banque d'accueil et vestiaires
       - id: O_ACCUEIL
-        polygon: [[4, 8], [8, 8], [8, 12], [4, 12]]
+        polygon: [[5, 10], [11, 10], [11, 15], [5, 15]]
         height: 1.2
         kind: desk
 
       - id: O_VESTIAIRE
-        polygon: [[4, 18], [10, 18], [10, 24], [4, 24]]
-        height: 2.8
+        polygon: [[5, 24], [12, 24], [12, 31], [5, 31]]
+        height: 3.4
+        kind: partition
+
+      # --- Cloisons structurales S_GALERIE / S_ROTONDE (portail 6.0 m) ---
+      - id: O_MUR_GALERIE_S
+        polygon: [[43.6, 5.0], [44.0, 5.0], [44.0, 17.6], [43.6, 17.6]]
+        height: 5.0
+        kind: partition
+
+      - id: O_MUR_GALERIE_N
+        polygon: [[43.6, 24.4], [44.0, 24.4], [44.0, 40.0], [43.6, 40.0]]
+        height: 5.0
         kind: partition
 
       # S_GALERIE : vitrines d'exposition
       - id: O_VITRINE_SUD
-        polygon: [[21, 4], [27, 4], [27, 8], [21, 8]]
-        height: 2.0
+        polygon: [[28, 10], [38, 10], [38, 14.5], [28, 14.5]]
+        height: 2.4
         kind: vitrine
 
       - id: O_VITRINE_NORD
-        polygon: [[21, 20], [27, 20], [27, 24], [21, 24]]
-        height: 2.0
+        polygon: [[28, 27.5], [38, 27.5], [38, 32], [28, 32]]
+        height: 2.4
         kind: vitrine
 
-      # S_ROTONDE : socles de sculptures et banquette
+      # S_ROTONDE : îlot central de sculpture, socles et banquette
+      - id: O_SOCLE_CENTRAL
+        polygon: [[51.5, 18.5], [56.5, 18.5], [56.5, 23.5], [51.5, 23.5]]
+        height: 1.8
+        kind: socle
+
       - id: O_SOCLE_NORD
-        polygon: [[34, 18], [39, 18], [39, 23], [34, 23]]
-        height: 1.5
+        polygon: [[49, 29.5], [55, 29.5], [55, 34], [49, 34]]
+        height: 1.6
         kind: socle
 
       - id: O_SOCLE_SUD
-        polygon: [[34, 5], [39, 5], [39, 10], [34, 10]]
-        height: 1.5
+        polygon: [[49, 8], [55, 8], [55, 12.5], [49, 12.5]]
+        height: 1.6
         kind: socle
 
       - id: O_BANC
-        polygon: [[41, 4], [43, 4], [43, 8], [41, 8]]
-        height: 0.5
+        polygon: [[58.5, 10], [60.5, 10], [60.5, 15.5], [58.5, 15.5]]
+        height: 0.6
         kind: banc
 
 vertical: []
@@ -115,6 +157,6 @@ hazards:
   - id: F_SALLE
     kind: fire
     level: L0
-    position: [24, 10]
+    position: [33, 21]
     hrr_kw: [[0, 0], [60, 250], [300, 900]]
     soot_yield: 0.07

@@ -35,7 +35,7 @@ from maree.v3.world.worldspec import WorldSpec, from_dict
 WORLD_PATH = Path("configs/world/mall_aubel.yaml")
 TICK_SECONDS = 2.0
 STEPS_PER_TICK = 40
-N_TICKS = 15  # 15 × 2 s = 30 s de temps simulé
+N_TICKS = 23  # 23 × 2 s = 46 s de temps simulé (bâtiment à échelle réelle 72×48 m)
 
 
 @pytest.fixture(scope="module")

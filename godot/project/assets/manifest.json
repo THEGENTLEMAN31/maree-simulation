@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "generated": "2026-11-25",
+  "generated": "2026-12-01",
   "scope": "Assets intérieurs (centre commercial / musée) — téléchargés, jamais générés",
-  "total_assets": 39,
-  "total_files": 81,
+  "total_assets": 66,
+  "total_files": 244,
   "license_summary": {
-    "CC0-1.0": 39
+    "CC0-1.0": 66
   },
   "sources": [
     "https://polyhaven.com/",
@@ -676,6 +676,520 @@
       "pack": "platformer-kit",
       "source_archive": "https://kenney.nl/assets/platformer-kit",
       "source_entry": "Models/GLB format/Textures/colormap.png"
+    },
+    {
+      "id": "mounted_fluorescent_lights",
+      "path": "models/poly_haven/mounted_fluorescent_lights_1k/mounted_fluorescent_lights_1k.gltf",
+      "files": [
+        "models/poly_haven/mounted_fluorescent_lights_1k/mounted_fluorescent_lights.bin",
+        "models/poly_haven/mounted_fluorescent_lights_1k/mounted_fluorescent_lights_1k.gltf",
+        "models/poly_haven/mounted_fluorescent_lights_1k/textures/mounted_fluorescent_lights_arm_1k.jpg",
+        "models/poly_haven/mounted_fluorescent_lights_1k/textures/mounted_fluorescent_lights_diff_1k.jpg",
+        "models/poly_haven/mounted_fluorescent_lights_1k/textures/mounted_fluorescent_lights_emission_1k.jpg",
+        "models/poly_haven/mounted_fluorescent_lights_1k/textures/mounted_fluorescent_lights_nor_gl_1k.jpg"
+      ],
+      "category": "eclairage",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Ulan Cabanilla",
+      "source": "https://polyhaven.com/a/mounted_fluorescent_lights",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Réglette lumineuse plafonnière pour bureaux, gare et couloirs."
+    },
+    {
+      "id": "concrete_road_barrier",
+      "path": "models/poly_haven/concrete_road_barrier_1k/concrete_road_barrier_1k.gltf",
+      "files": [
+        "models/poly_haven/concrete_road_barrier_1k/concrete_road_barrier.bin",
+        "models/poly_haven/concrete_road_barrier_1k/concrete_road_barrier_1k.gltf",
+        "models/poly_haven/concrete_road_barrier_1k/textures/concrete_road_barrier_arm_1k.jpg",
+        "models/poly_haven/concrete_road_barrier_1k/textures/concrete_road_barrier_diff_1k.jpg",
+        "models/poly_haven/concrete_road_barrier_1k/textures/concrete_road_barrier_nor_gl_1k.jpg"
+      ],
+      "category": "exterieur_urbain",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Amal Kumar",
+      "source": "https://polyhaven.com/a/concrete_road_barrier",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Barrière / borne béton pour parvis, gare et zone extérieure."
+    },
+    {
+      "id": "modular_factory_facade",
+      "path": "models/poly_haven/modular_factory_facade_1k/modular_factory_facade_1k.gltf",
+      "files": [
+        "models/poly_haven/modular_factory_facade_1k/modular_factory_facade.bin",
+        "models/poly_haven/modular_factory_facade_1k/modular_factory_facade_1k.gltf",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_brick_arm_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_brick_diff_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_brick_nor_gl_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_doors_arm_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_doors_diff_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_doors_nor_gl_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_garage_arm_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_garage_diff_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_garage_nor_gl_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_trim_01_arm_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_trim_01_diff_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_trim_01_nor_gl_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_windows_arm_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_windows_diff_1k.jpg",
+        "models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_windows_nor_gl_1k.jpg"
+      ],
+      "category": "exterieur_urbain",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "James Ray Cock",
+      "source": "https://polyhaven.com/a/modular_factory_facade",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Façade modulaire industrielle / ferroviaire pour contexte de gare."
+    },
+    {
+      "id": "modular_fire_escape",
+      "path": "models/poly_haven/modular_fire_escape_1k/modular_fire_escape_1k.gltf",
+      "files": [
+        "models/poly_haven/modular_fire_escape_1k/modular_fire_escape.bin",
+        "models/poly_haven/modular_fire_escape_1k/modular_fire_escape_1k.gltf",
+        "models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_01_arm_1k.jpg",
+        "models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_01_diff_1k.jpg",
+        "models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_01_nor_gl_1k.jpg",
+        "models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_02_arm_1k.jpg",
+        "models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_02_diff_1k.jpg",
+        "models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_02_nor_gl_1k.jpg"
+      ],
+      "category": "exterieur_urbain",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Juniix",
+      "source": "https://polyhaven.com/a/modular_fire_escape",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Escalier de secours métallique extérieur pour immeubles voisins."
+    },
+    {
+      "id": "street_lamp_01",
+      "path": "models/poly_haven/street_lamp_01_1k/street_lamp_01_1k.gltf",
+      "files": [
+        "models/poly_haven/street_lamp_01_1k/street_lamp_01.bin",
+        "models/poly_haven/street_lamp_01_1k/street_lamp_01_1k.gltf",
+        "models/poly_haven/street_lamp_01_1k/textures/street_lamp_01_arm_1k.jpg",
+        "models/poly_haven/street_lamp_01_1k/textures/street_lamp_01_diff_1k.jpg",
+        "models/poly_haven/street_lamp_01_1k/textures/street_lamp_01_nor_gl_1k.jpg"
+      ],
+      "category": "exterieur_urbain",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Josh Dean",
+      "source": "https://polyhaven.com/a/street_lamp_01",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Lampadaire urbain pour parvis et voirie autour des bâtiments."
+    },
+    {
+      "id": "brick_wall_001",
+      "path": "textures/poly_haven/brick_wall_001/brick_wall_001_diff_1k.jpg",
+      "files": [
+        "textures/poly_haven/brick_wall_001/brick_wall_001_diff_1k.jpg",
+        "textures/poly_haven/brick_wall_001/brick_wall_001_nor_gl_1k.jpg",
+        "textures/poly_haven/brick_wall_001/brick_wall_001_arm_1k.jpg"
+      ],
+      "category": "facades_exterieures",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Rob Tuytel, Dimitrios Savva",
+      "source": "https://polyhaven.com/a/brick_wall_001",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Mur de briques urbain pour îlots environnants (musée, gare)."
+    },
+    {
+      "id": "concrete_tile_facade",
+      "path": "textures/poly_haven/concrete_tile_facade/concrete_tile_facade_diff_1k.jpg",
+      "files": [
+        "textures/poly_haven/concrete_tile_facade/concrete_tile_facade_diff_1k.jpg",
+        "textures/poly_haven/concrete_tile_facade/concrete_tile_facade_nor_gl_1k.jpg",
+        "textures/poly_haven/concrete_tile_facade/concrete_tile_facade_arm_1k.jpg"
+      ],
+      "category": "facades_exterieures",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Charlotte Baglioni",
+      "source": "https://polyhaven.com/a/concrete_tile_facade",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Façade en panneaux de béton architectural pour immeubles environnants."
+    },
+    {
+      "id": "rectangular_facade_tiles",
+      "path": "textures/poly_haven/rectangular_facade_tiles/rectangular_facade_tiles_diff_1k.jpg",
+      "files": [
+        "textures/poly_haven/rectangular_facade_tiles/rectangular_facade_tiles_diff_1k.jpg",
+        "textures/poly_haven/rectangular_facade_tiles/rectangular_facade_tiles_nor_gl_1k.jpg",
+        "textures/poly_haven/rectangular_facade_tiles/rectangular_facade_tiles_arm_1k.jpg"
+      ],
+      "category": "facades_exterieures",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Charlotte Baglioni",
+      "source": "https://polyhaven.com/a/rectangular_facade_tiles",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Façade modulaire claire pour tours de bureaux et centre de conférence."
+    },
+    {
+      "id": "modular_street_seating",
+      "path": "models/poly_haven/modular_street_seating_1k/modular_street_seating_1k.gltf",
+      "files": [
+        "models/poly_haven/modular_street_seating_1k/modular_street_seating.bin",
+        "models/poly_haven/modular_street_seating_1k/modular_street_seating_1k.gltf",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_armrests_arm_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_armrests_diff_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_armrests_nor_gl_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_connectors_arm_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_connectors_diff_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_connectors_nor_gl_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_supports_arm_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_supports_diff_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_supports_nor_gl_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_timber_arm_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_timber_diff_1k.jpg",
+        "models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_timber_nor_gl_1k.jpg"
+      ],
+      "category": "mobilier",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Stuart Attenborrow",
+      "source": "https://polyhaven.com/a/modular_street_seating",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Banquette modulaire publique pour gare, parvis et galerie."
+    },
+    {
+      "id": "potted_plant_04",
+      "path": "models/poly_haven/potted_plant_04_1k/potted_plant_04_1k.gltf",
+      "files": [
+        "models/poly_haven/potted_plant_04_1k/potted_plant_04.bin",
+        "models/poly_haven/potted_plant_04_1k/potted_plant_04_1k.gltf",
+        "models/poly_haven/potted_plant_04_1k/textures/potted_plant_04_arm_1k.jpg",
+        "models/poly_haven/potted_plant_04_1k/textures/potted_plant_04_diff_1k.jpg",
+        "models/poly_haven/potted_plant_04_1k/textures/potted_plant_04_nor_gl_1k.jpg"
+      ],
+      "category": "mobilier",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "James Ray Cock",
+      "source": "https://polyhaven.com/a/potted_plant_04",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Plante d'ornement en pot pour bureaux, hall et musée."
+    },
+    {
+      "id": "wall_clock",
+      "path": "models/poly_haven/wall_clock_1k/wall_clock_1k.gltf",
+      "files": [
+        "models/poly_haven/wall_clock_1k/textures/wall_clock_arm_1k.jpg",
+        "models/poly_haven/wall_clock_1k/textures/wall_clock_diff_1k.jpg",
+        "models/poly_haven/wall_clock_1k/textures/wall_clock_glass_arm_1k.jpg",
+        "models/poly_haven/wall_clock_1k/textures/wall_clock_nor_gl_1k.jpg",
+        "models/poly_haven/wall_clock_1k/wall_clock.bin",
+        "models/poly_haven/wall_clock_1k/wall_clock_1k.gltf"
+      ],
+      "category": "mobilier",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "PierreB3D",
+      "source": "https://polyhaven.com/a/wall_clock",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Horloge murale pour gare, bureaux et salle de conférence."
+    },
+    {
+      "id": "WoodenTable_02",
+      "path": "models/poly_haven/WoodenTable_02_1k/WoodenTable_02_1k.gltf",
+      "files": [
+        "models/poly_haven/WoodenTable_02_1k/WoodenTable_02.bin",
+        "models/poly_haven/WoodenTable_02_1k/WoodenTable_02_1k.gltf",
+        "models/poly_haven/WoodenTable_02_1k/textures/WoodenTable_02_arm_1k.jpg",
+        "models/poly_haven/WoodenTable_02_1k/textures/WoodenTable_02_diff_1k.jpg",
+        "models/poly_haven/WoodenTable_02_1k/textures/WoodenTable_02_nor_gl_1k.jpg"
+      ],
+      "category": "mobilier_bureau",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Fran Calvente",
+      "source": "https://polyhaven.com/a/WoodenTable_02",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Table de réunion / conférence en bois."
+    },
+    {
+      "id": "classic_laptop",
+      "path": "models/poly_haven/classic_laptop_1k/classic_laptop_1k.gltf",
+      "files": [
+        "models/poly_haven/classic_laptop_1k/classic_laptop.bin",
+        "models/poly_haven/classic_laptop_1k/classic_laptop_1k.gltf",
+        "models/poly_haven/classic_laptop_1k/textures/classic_laptop_arm_1k.jpg",
+        "models/poly_haven/classic_laptop_1k/textures/classic_laptop_diff_1k.jpg",
+        "models/poly_haven/classic_laptop_1k/textures/classic_laptop_nor_gl_1k.jpg"
+      ],
+      "category": "mobilier_bureau",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Arrangemonk",
+      "source": "https://polyhaven.com/a/classic_laptop",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Ordinateur portable posé sur poste de travail ou banque d'accueil."
+    },
+    {
+      "id": "metal_office_desk",
+      "path": "models/poly_haven/metal_office_desk_1k/metal_office_desk_1k.gltf",
+      "files": [
+        "models/poly_haven/metal_office_desk_1k/metal_office_desk.bin",
+        "models/poly_haven/metal_office_desk_1k/metal_office_desk_1k.gltf",
+        "models/poly_haven/metal_office_desk_1k/textures/metal_office_desk_arm_1k.jpg",
+        "models/poly_haven/metal_office_desk_1k/textures/metal_office_desk_diff_1k.jpg",
+        "models/poly_haven/metal_office_desk_1k/textures/metal_office_desk_nor_gl_1k.jpg"
+      ],
+      "category": "mobilier_bureau",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Ulan Cabanilla",
+      "source": "https://polyhaven.com/a/metal_office_desk",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Bureau métallique pour espaces bureaux et accueil."
+    },
+    {
+      "id": "mid_century_lounge_chair",
+      "path": "models/poly_haven/mid_century_lounge_chair_1k/mid_century_lounge_chair_1k.gltf",
+      "files": [
+        "models/poly_haven/mid_century_lounge_chair_1k/mid_century_lounge_chair.bin",
+        "models/poly_haven/mid_century_lounge_chair_1k/mid_century_lounge_chair_1k.gltf",
+        "models/poly_haven/mid_century_lounge_chair_1k/textures/mid_century_lounge_chair_arm_1k.jpg",
+        "models/poly_haven/mid_century_lounge_chair_1k/textures/mid_century_lounge_chair_diff_1k.jpg",
+        "models/poly_haven/mid_century_lounge_chair_1k/textures/mid_century_lounge_chair_nor_gl_1k.jpg"
+      ],
+      "category": "mobilier_bureau",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Kuutti Siitonen",
+      "source": "https://polyhaven.com/a/mid_century_lounge_chair",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Fauteuil lounge pour accueil, conférence et atrium."
+    },
+    {
+      "id": "modern_arm_chair_01",
+      "path": "models/poly_haven/modern_arm_chair_01_1k/modern_arm_chair_01_1k.gltf",
+      "files": [
+        "models/poly_haven/modern_arm_chair_01_1k/modern_arm_chair_01.bin",
+        "models/poly_haven/modern_arm_chair_01_1k/modern_arm_chair_01_1k.gltf",
+        "models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_legs_arm_1k.jpg",
+        "models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_legs_diff_1k.jpg",
+        "models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_legs_nor_gl_1k.jpg",
+        "models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_pillow_arm_1k.jpg",
+        "models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_pillow_diff_1k.jpg",
+        "models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_pillow_nor_gl_1k.jpg"
+      ],
+      "category": "mobilier_bureau",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Vibrant Nordic",
+      "source": "https://polyhaven.com/a/modern_arm_chair_01",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Fauteuil de bureau / salon moderne."
+    },
+    {
+      "id": "modern_wooden_cabinet",
+      "path": "models/poly_haven/modern_wooden_cabinet_1k/modern_wooden_cabinet_1k.gltf",
+      "files": [
+        "models/poly_haven/modern_wooden_cabinet_1k/modern_wooden_cabinet.bin",
+        "models/poly_haven/modern_wooden_cabinet_1k/modern_wooden_cabinet_1k.gltf",
+        "models/poly_haven/modern_wooden_cabinet_1k/textures/modern_wooden_cabinet_arm_1k.jpg",
+        "models/poly_haven/modern_wooden_cabinet_1k/textures/modern_wooden_cabinet_diff_1k.jpg",
+        "models/poly_haven/modern_wooden_cabinet_1k/textures/modern_wooden_cabinet_nor_gl_1k.jpg"
+      ],
+      "category": "mobilier_bureau",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Patrik Pangerl",
+      "source": "https://polyhaven.com/a/modern_wooden_cabinet",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Meuble bas / banque d'accueil en bois moderne."
+    },
+    {
+      "id": "projector_screen",
+      "path": "models/poly_haven/projector_screen_1k/projector_screen_1k.gltf",
+      "files": [
+        "models/poly_haven/projector_screen_1k/projector_screen.bin",
+        "models/poly_haven/projector_screen_1k/projector_screen_1k.gltf",
+        "models/poly_haven/projector_screen_1k/textures/projector_screen_arm_1k.jpg",
+        "models/poly_haven/projector_screen_1k/textures/projector_screen_diff_1k.jpg",
+        "models/poly_haven/projector_screen_1k/textures/projector_screen_frame_arm_1k.jpg",
+        "models/poly_haven/projector_screen_1k/textures/projector_screen_frame_diff_1k.jpg",
+        "models/poly_haven/projector_screen_1k/textures/projector_screen_frame_nor_gl_1k.jpg",
+        "models/poly_haven/projector_screen_1k/textures/projector_screen_nor_gl_1k.jpg"
+      ],
+      "category": "mobilier_bureau",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "PeterM",
+      "source": "https://polyhaven.com/a/projector_screen",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Écran de projection sur pied pour auditorium et salle de conférence."
+    },
+    {
+      "id": "sofa_03",
+      "path": "models/poly_haven/sofa_03_1k/sofa_03_1k.gltf",
+      "files": [
+        "models/poly_haven/sofa_03_1k/sofa_03.bin",
+        "models/poly_haven/sofa_03_1k/sofa_03_1k.gltf",
+        "models/poly_haven/sofa_03_1k/textures/sofa_03_diff_1k.jpg",
+        "models/poly_haven/sofa_03_1k/textures/sofa_03_nor_gl_1k.jpg",
+        "models/poly_haven/sofa_03_1k/textures/sofa_03_rough_1k.jpg"
+      ],
+      "category": "mobilier_bureau",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Fran Calvente",
+      "source": "https://polyhaven.com/a/sofa_03",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Canapé d'attente pour hall, bureaux et centre de conférence."
+    },
+    {
+      "id": "steel_frame_shelves_01",
+      "path": "models/poly_haven/steel_frame_shelves_01_1k/steel_frame_shelves_01_1k.gltf",
+      "files": [
+        "models/poly_haven/steel_frame_shelves_01_1k/steel_frame_shelves_01.bin",
+        "models/poly_haven/steel_frame_shelves_01_1k/steel_frame_shelves_01_1k.gltf",
+        "models/poly_haven/steel_frame_shelves_01_1k/textures/steel_frame_shelves_01_arm_1k.jpg",
+        "models/poly_haven/steel_frame_shelves_01_1k/textures/steel_frame_shelves_01_diff_1k.jpg",
+        "models/poly_haven/steel_frame_shelves_01_1k/textures/steel_frame_shelves_01_nor_gl_1k.jpg"
+      ],
+      "category": "mobilier_bureau",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "James Ray Cock",
+      "source": "https://polyhaven.com/a/steel_frame_shelves_01",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Étagère à structure acier pour bureaux, musée et galeries."
+    },
+    {
+      "id": "standing_picture_frame_01",
+      "path": "models/poly_haven/standing_picture_frame_01_1k/standing_picture_frame_01_1k.gltf",
+      "files": [
+        "models/poly_haven/standing_picture_frame_01_1k/standing_picture_frame_01.bin",
+        "models/poly_haven/standing_picture_frame_01_1k/standing_picture_frame_01_1k.gltf",
+        "models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_arm_1k.jpg",
+        "models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_artwork_diff_1k.jpg",
+        "models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_artwork_nor_gl_1k.jpg",
+        "models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_artwork_rough_1k.jpg",
+        "models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_diff_1k.jpg",
+        "models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_nor_gl_1k.jpg"
+      ],
+      "category": "musee_expo",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "James Ray Cock",
+      "source": "https://polyhaven.com/a/standing_picture_frame_01",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Cadre / présentoir d'exposition pour musée et conférences."
+    },
+    {
+      "id": "WetFloorSign_01",
+      "path": "models/poly_haven/WetFloorSign_01_1k/WetFloorSign_01_1k.gltf",
+      "files": [
+        "models/poly_haven/WetFloorSign_01_1k/WetFloorSign_01.bin",
+        "models/poly_haven/WetFloorSign_01_1k/WetFloorSign_01_1k.gltf",
+        "models/poly_haven/WetFloorSign_01_1k/textures/WetFloorSign_01_arm_1k.jpg",
+        "models/poly_haven/WetFloorSign_01_1k/textures/WetFloorSign_01_diff_1k.jpg",
+        "models/poly_haven/WetFloorSign_01_1k/textures/WetFloorSign_01_nor_gl_1k.jpg"
+      ],
+      "category": "securite",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Fran Calvente",
+      "source": "https://polyhaven.com/a/WetFloorSign_01",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Chevalet de signalisation de sécurité au sol."
+    },
+    {
+      "id": "fire_alarm",
+      "path": "models/poly_haven/fire_alarm_1k/fire_alarm_1k.gltf",
+      "files": [
+        "models/poly_haven/fire_alarm_1k/fire_alarm.bin",
+        "models/poly_haven/fire_alarm_1k/fire_alarm_1k.gltf",
+        "models/poly_haven/fire_alarm_1k/textures/fire_alarm_arm_1k.jpg",
+        "models/poly_haven/fire_alarm_1k/textures/fire_alarm_diff_1k.jpg",
+        "models/poly_haven/fire_alarm_1k/textures/fire_alarm_nor_gl_1k.jpg"
+      ],
+      "category": "securite",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Slinc",
+      "source": "https://polyhaven.com/a/fire_alarm",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Boîtier d'alarme incendie mural pour réalisme d'évacuation."
+    },
+    {
+      "id": "security_camera_01",
+      "path": "models/poly_haven/security_camera_01_1k/security_camera_01_1k.gltf",
+      "files": [
+        "models/poly_haven/security_camera_01_1k/security_camera_01.bin",
+        "models/poly_haven/security_camera_01_1k/security_camera_01_1k.gltf",
+        "models/poly_haven/security_camera_01_1k/textures/security_camera_01_arm_1k.jpg",
+        "models/poly_haven/security_camera_01_1k/textures/security_camera_01_diff_1k.jpg",
+        "models/poly_haven/security_camera_01_1k/textures/security_camera_01_nor_gl_1k.jpg"
+      ],
+      "category": "securite",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Alexander Otterbeck, Yann Kervran",
+      "source": "https://polyhaven.com/a/security_camera_01",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Caméra de vidéosurveillance pour hall, gare et galerie."
+    },
+    {
+      "id": "standing_chalkboard_01",
+      "path": "models/poly_haven/standing_chalkboard_01_1k/standing_chalkboard_01_1k.gltf",
+      "files": [
+        "models/poly_haven/standing_chalkboard_01_1k/standing_chalkboard_01.bin",
+        "models/poly_haven/standing_chalkboard_01_1k/standing_chalkboard_01_1k.gltf",
+        "models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_board_arm_1k.jpg",
+        "models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_board_diff_1k.jpg",
+        "models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_board_nor_gl_1k.jpg",
+        "models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_frame_arm_1k.jpg",
+        "models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_frame_diff_1k.jpg",
+        "models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_frame_nor_gl_1k.jpg"
+      ],
+      "category": "signaletique",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "ParzivalCG",
+      "source": "https://polyhaven.com/a/standing_chalkboard_01",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Panneau d'information sur pied pour galerie, café et musée."
+    },
+    {
+      "id": "asphalt_02",
+      "path": "textures/poly_haven/asphalt_02/asphalt_02_diff_1k.jpg",
+      "files": [
+        "textures/poly_haven/asphalt_02/asphalt_02_diff_1k.jpg",
+        "textures/poly_haven/asphalt_02/asphalt_02_nor_gl_1k.jpg",
+        "textures/poly_haven/asphalt_02/asphalt_02_arm_1k.jpg"
+      ],
+      "category": "sols_exterieurs",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Rob Tuytel",
+      "source": "https://polyhaven.com/a/asphalt_02",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Enrobé routier pour chaussées autour des 5 sites."
+    },
+    {
+      "id": "precast_stone_paving",
+      "path": "textures/poly_haven/precast_stone_paving/precast_stone_paving_diff_1k.jpg",
+      "files": [
+        "textures/poly_haven/precast_stone_paving/precast_stone_paving_diff_1k.jpg",
+        "textures/poly_haven/precast_stone_paving/precast_stone_paving_nor_gl_1k.jpg",
+        "textures/poly_haven/precast_stone_paving/precast_stone_paving_arm_1k.jpg"
+      ],
+      "category": "sols_exterieurs",
+      "license": "CC0-1.0",
+      "license_url": "https://polyhaven.com/license",
+      "author": "Dimitrios Savva",
+      "source": "https://polyhaven.com/a/precast_stone_paving",
+      "date_downloaded": "2026-12-01",
+      "usage_prevu": "Dallage minéral pour parvis piétons et esplanades."
     }
   ]
 }

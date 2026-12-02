@@ -149,8 +149,12 @@ def _connectivity_errors(world: WorldSpec) -> list[str]:
 
     errors: list[str] = []
     # --- 8. chaque espace a un chemin vers une sortie ouverte ---
+    exiting_spaces = set(exit_by_space)
     for sid in space_ids:
-        if sid not in exit_by_space:
+        if sid in exiting_spaces:
+            continue
+        reachable = nx.node_connected_component(g, sid)
+        if not (reachable & exiting_spaces):
             errors.append(f"espace {sid} n'a aucune sortie ouverte")
     # --- 7. tous les espaces atteignables entre eux via portails ouverts ---
     if space_ids:

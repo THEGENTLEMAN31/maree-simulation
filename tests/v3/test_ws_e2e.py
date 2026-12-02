@@ -229,11 +229,11 @@ def test_v3_serve_build_simulation_mall_l0_et_l1() -> None:
     assert sim_l0.physics_steps_per_tick == 12
     assert len(tl_l0) == 13
     assert tl_l0[8].smoke is True
-    assert tl_l0[8].hazard_origin == (23.0, 7.0)
+    assert tl_l0[8].hazard_origin == (28.0, 10.0)
 
     sim_l1, tl_l1 = v3_serve.build_simulation(level="L1", ticks=12)
     assert len(sim_l1.scene.instances) == 60
-    assert tl_l1[8].hazard_origin == (9.0, 8.0)
+    assert tl_l1[8].hazard_origin == (14.0, 10.0)
     assert sim_l1.scene.navgraph is not None
     levels = {
         sim_l1.scene.navgraph.level_of_space(inst.space_id)
@@ -323,10 +323,10 @@ def test_discover_worlds_finds_all_4_yaml_worlds_and_hall_3() -> None:
     assert expected_ids.issubset(by_id.keys()), by_id.keys()
 
     assert by_id["mall_aubel"]["levels"] == ["L0", "L1"]
-    assert by_id["mall_aubel"]["dimensions"] == [48.0, 32.0]
-    assert by_id["museum_aubel"]["dimensions"] == [44.0, 28.0]
-    assert by_id["station_aubel"]["dimensions"] == [52.0, 26.0]
-    assert by_id["conference_aubel"]["dimensions"] == [46.0, 30.0]
+    assert by_id["mall_aubel"]["dimensions"] == [72.0, 48.0]
+    assert by_id["museum_aubel"]["dimensions"] == [64.0, 42.0]
+    assert by_id["station_aubel"]["dimensions"] == [78.0, 38.0]
+    assert by_id["conference_aubel"]["dimensions"] == [68.0, 44.0]
 
     for wid in ("mall_aubel", "museum_aubel", "station_aubel", "conference_aubel"):
         entry = by_id[wid]

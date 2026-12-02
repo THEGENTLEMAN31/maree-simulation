@@ -50,6 +50,33 @@ produite par un modèle. Les archives Kenney et Quaternius sont signées CC0 dan
 | `modular-buildings-colormap` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/modular-buildings> | 2026-12-01 |
 | `building-kit-colormap` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/building-kit> | 2026-12-01 |
 | `platformer-kit-colormap` | 1 | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/platformer-kit> | 2026-12-01 |
+| `mounted_fluorescent_lights` | 6 | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/mounted_fluorescent_lights> | 2026-12-01 |
+| `concrete_road_barrier` | 5 | Amal Kumar | CC0-1.0 | <https://polyhaven.com/a/concrete_road_barrier> | 2026-12-01 |
+| `modular_factory_facade` | 17 | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `modular_fire_escape` | 8 | Juniix | CC0-1.0 | <https://polyhaven.com/a/modular_fire_escape> | 2026-12-01 |
+| `street_lamp_01` | 5 | Josh Dean | CC0-1.0 | <https://polyhaven.com/a/street_lamp_01> | 2026-12-01 |
+| `brick_wall_001` | 3 | Rob Tuytel, Dimitrios Savva | CC0-1.0 | <https://polyhaven.com/a/brick_wall_001> | 2026-12-01 |
+| `concrete_tile_facade` | 3 | Charlotte Baglioni | CC0-1.0 | <https://polyhaven.com/a/concrete_tile_facade> | 2026-12-01 |
+| `rectangular_facade_tiles` | 3 | Charlotte Baglioni | CC0-1.0 | <https://polyhaven.com/a/rectangular_facade_tiles> | 2026-12-01 |
+| `modular_street_seating` | 14 | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `potted_plant_04` | 5 | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/potted_plant_04> | 2026-12-01 |
+| `wall_clock` | 6 | PierreB3D | CC0-1.0 | <https://polyhaven.com/a/wall_clock> | 2026-12-01 |
+| `WoodenTable_02` | 5 | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WoodenTable_02> | 2026-12-01 |
+| `classic_laptop` | 5 | Arrangemonk | CC0-1.0 | <https://polyhaven.com/a/classic_laptop> | 2026-12-01 |
+| `metal_office_desk` | 5 | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/metal_office_desk> | 2026-12-01 |
+| `mid_century_lounge_chair` | 5 | Kuutti Siitonen | CC0-1.0 | <https://polyhaven.com/a/mid_century_lounge_chair> | 2026-12-01 |
+| `modern_arm_chair_01` | 8 | Vibrant Nordic | CC0-1.0 | <https://polyhaven.com/a/modern_arm_chair_01> | 2026-12-01 |
+| `modern_wooden_cabinet` | 5 | Patrik Pangerl | CC0-1.0 | <https://polyhaven.com/a/modern_wooden_cabinet> | 2026-12-01 |
+| `projector_screen` | 8 | PeterM | CC0-1.0 | <https://polyhaven.com/a/projector_screen> | 2026-12-01 |
+| `sofa_03` | 5 | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/sofa_03> | 2026-12-01 |
+| `steel_frame_shelves_01` | 5 | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/steel_frame_shelves_01> | 2026-12-01 |
+| `standing_picture_frame_01` | 8 | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/standing_picture_frame_01> | 2026-12-01 |
+| `WetFloorSign_01` | 5 | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WetFloorSign_01> | 2026-12-01 |
+| `fire_alarm` | 5 | Slinc | CC0-1.0 | <https://polyhaven.com/a/fire_alarm> | 2026-12-01 |
+| `security_camera_01` | 5 | Alexander Otterbeck, Yann Kervran | CC0-1.0 | <https://polyhaven.com/a/security_camera_01> | 2026-12-01 |
+| `standing_chalkboard_01` | 8 | ParzivalCG | CC0-1.0 | <https://polyhaven.com/a/standing_chalkboard_01> | 2026-12-01 |
+| `asphalt_02` | 3 | Rob Tuytel | CC0-1.0 | <https://polyhaven.com/a/asphalt_02> | 2026-12-01 |
+| `precast_stone_paving` | 3 | Dimitrios Savva | CC0-1.0 | <https://polyhaven.com/a/precast_stone_paving> | 2026-12-01 |
 
 ## Fichiers téléchargés (une ligne par fichier)
 
@@ -136,6 +163,169 @@ produite par un modèle. Les archives Kenney et Quaternius sont signées CC0 dan
 | `models/kenney/modular-buildings/Textures/colormap.png` | `modular-buildings-colormap` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/modular-buildings> | 2026-12-01 |
 | `models/kenney/building-kit/Textures/colormap.png` | `building-kit-colormap` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/building-kit> | 2026-12-01 |
 | `models/kenney/platformer-kit/Textures/colormap.png` | `platformer-kit-colormap` | Kenney (Kenney Vleugels) | CC0-1.0 | <https://kenney.nl/assets/platformer-kit> | 2026-12-01 |
+| `models/poly_haven/mounted_fluorescent_lights_1k/mounted_fluorescent_lights.bin` | `mounted_fluorescent_lights` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/mounted_fluorescent_lights> | 2026-12-01 |
+| `models/poly_haven/mounted_fluorescent_lights_1k/mounted_fluorescent_lights_1k.gltf` | `mounted_fluorescent_lights` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/mounted_fluorescent_lights> | 2026-12-01 |
+| `models/poly_haven/mounted_fluorescent_lights_1k/textures/mounted_fluorescent_lights_arm_1k.jpg` | `mounted_fluorescent_lights` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/mounted_fluorescent_lights> | 2026-12-01 |
+| `models/poly_haven/mounted_fluorescent_lights_1k/textures/mounted_fluorescent_lights_diff_1k.jpg` | `mounted_fluorescent_lights` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/mounted_fluorescent_lights> | 2026-12-01 |
+| `models/poly_haven/mounted_fluorescent_lights_1k/textures/mounted_fluorescent_lights_emission_1k.jpg` | `mounted_fluorescent_lights` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/mounted_fluorescent_lights> | 2026-12-01 |
+| `models/poly_haven/mounted_fluorescent_lights_1k/textures/mounted_fluorescent_lights_nor_gl_1k.jpg` | `mounted_fluorescent_lights` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/mounted_fluorescent_lights> | 2026-12-01 |
+| `models/poly_haven/concrete_road_barrier_1k/concrete_road_barrier.bin` | `concrete_road_barrier` | Amal Kumar | CC0-1.0 | <https://polyhaven.com/a/concrete_road_barrier> | 2026-12-01 |
+| `models/poly_haven/concrete_road_barrier_1k/concrete_road_barrier_1k.gltf` | `concrete_road_barrier` | Amal Kumar | CC0-1.0 | <https://polyhaven.com/a/concrete_road_barrier> | 2026-12-01 |
+| `models/poly_haven/concrete_road_barrier_1k/textures/concrete_road_barrier_arm_1k.jpg` | `concrete_road_barrier` | Amal Kumar | CC0-1.0 | <https://polyhaven.com/a/concrete_road_barrier> | 2026-12-01 |
+| `models/poly_haven/concrete_road_barrier_1k/textures/concrete_road_barrier_diff_1k.jpg` | `concrete_road_barrier` | Amal Kumar | CC0-1.0 | <https://polyhaven.com/a/concrete_road_barrier> | 2026-12-01 |
+| `models/poly_haven/concrete_road_barrier_1k/textures/concrete_road_barrier_nor_gl_1k.jpg` | `concrete_road_barrier` | Amal Kumar | CC0-1.0 | <https://polyhaven.com/a/concrete_road_barrier> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/modular_factory_facade.bin` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/modular_factory_facade_1k.gltf` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_brick_arm_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_brick_diff_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_brick_nor_gl_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_doors_arm_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_doors_diff_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_doors_nor_gl_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_garage_arm_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_garage_diff_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_garage_nor_gl_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_trim_01_arm_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_trim_01_diff_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_trim_01_nor_gl_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_windows_arm_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_windows_diff_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_factory_facade_1k/textures/modular_factory_facade_windows_nor_gl_1k.jpg` | `modular_factory_facade` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/modular_factory_facade> | 2026-12-01 |
+| `models/poly_haven/modular_fire_escape_1k/modular_fire_escape.bin` | `modular_fire_escape` | Juniix | CC0-1.0 | <https://polyhaven.com/a/modular_fire_escape> | 2026-12-01 |
+| `models/poly_haven/modular_fire_escape_1k/modular_fire_escape_1k.gltf` | `modular_fire_escape` | Juniix | CC0-1.0 | <https://polyhaven.com/a/modular_fire_escape> | 2026-12-01 |
+| `models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_01_arm_1k.jpg` | `modular_fire_escape` | Juniix | CC0-1.0 | <https://polyhaven.com/a/modular_fire_escape> | 2026-12-01 |
+| `models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_01_diff_1k.jpg` | `modular_fire_escape` | Juniix | CC0-1.0 | <https://polyhaven.com/a/modular_fire_escape> | 2026-12-01 |
+| `models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_01_nor_gl_1k.jpg` | `modular_fire_escape` | Juniix | CC0-1.0 | <https://polyhaven.com/a/modular_fire_escape> | 2026-12-01 |
+| `models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_02_arm_1k.jpg` | `modular_fire_escape` | Juniix | CC0-1.0 | <https://polyhaven.com/a/modular_fire_escape> | 2026-12-01 |
+| `models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_02_diff_1k.jpg` | `modular_fire_escape` | Juniix | CC0-1.0 | <https://polyhaven.com/a/modular_fire_escape> | 2026-12-01 |
+| `models/poly_haven/modular_fire_escape_1k/textures/modular_fire_escape_02_nor_gl_1k.jpg` | `modular_fire_escape` | Juniix | CC0-1.0 | <https://polyhaven.com/a/modular_fire_escape> | 2026-12-01 |
+| `models/poly_haven/street_lamp_01_1k/street_lamp_01.bin` | `street_lamp_01` | Josh Dean | CC0-1.0 | <https://polyhaven.com/a/street_lamp_01> | 2026-12-01 |
+| `models/poly_haven/street_lamp_01_1k/street_lamp_01_1k.gltf` | `street_lamp_01` | Josh Dean | CC0-1.0 | <https://polyhaven.com/a/street_lamp_01> | 2026-12-01 |
+| `models/poly_haven/street_lamp_01_1k/textures/street_lamp_01_arm_1k.jpg` | `street_lamp_01` | Josh Dean | CC0-1.0 | <https://polyhaven.com/a/street_lamp_01> | 2026-12-01 |
+| `models/poly_haven/street_lamp_01_1k/textures/street_lamp_01_diff_1k.jpg` | `street_lamp_01` | Josh Dean | CC0-1.0 | <https://polyhaven.com/a/street_lamp_01> | 2026-12-01 |
+| `models/poly_haven/street_lamp_01_1k/textures/street_lamp_01_nor_gl_1k.jpg` | `street_lamp_01` | Josh Dean | CC0-1.0 | <https://polyhaven.com/a/street_lamp_01> | 2026-12-01 |
+| `textures/poly_haven/brick_wall_001/brick_wall_001_diff_1k.jpg` | `brick_wall_001` | Rob Tuytel, Dimitrios Savva | CC0-1.0 | <https://polyhaven.com/a/brick_wall_001> | 2026-12-01 |
+| `textures/poly_haven/brick_wall_001/brick_wall_001_nor_gl_1k.jpg` | `brick_wall_001` | Rob Tuytel, Dimitrios Savva | CC0-1.0 | <https://polyhaven.com/a/brick_wall_001> | 2026-12-01 |
+| `textures/poly_haven/brick_wall_001/brick_wall_001_arm_1k.jpg` | `brick_wall_001` | Rob Tuytel, Dimitrios Savva | CC0-1.0 | <https://polyhaven.com/a/brick_wall_001> | 2026-12-01 |
+| `textures/poly_haven/concrete_tile_facade/concrete_tile_facade_diff_1k.jpg` | `concrete_tile_facade` | Charlotte Baglioni | CC0-1.0 | <https://polyhaven.com/a/concrete_tile_facade> | 2026-12-01 |
+| `textures/poly_haven/concrete_tile_facade/concrete_tile_facade_nor_gl_1k.jpg` | `concrete_tile_facade` | Charlotte Baglioni | CC0-1.0 | <https://polyhaven.com/a/concrete_tile_facade> | 2026-12-01 |
+| `textures/poly_haven/concrete_tile_facade/concrete_tile_facade_arm_1k.jpg` | `concrete_tile_facade` | Charlotte Baglioni | CC0-1.0 | <https://polyhaven.com/a/concrete_tile_facade> | 2026-12-01 |
+| `textures/poly_haven/rectangular_facade_tiles/rectangular_facade_tiles_diff_1k.jpg` | `rectangular_facade_tiles` | Charlotte Baglioni | CC0-1.0 | <https://polyhaven.com/a/rectangular_facade_tiles> | 2026-12-01 |
+| `textures/poly_haven/rectangular_facade_tiles/rectangular_facade_tiles_nor_gl_1k.jpg` | `rectangular_facade_tiles` | Charlotte Baglioni | CC0-1.0 | <https://polyhaven.com/a/rectangular_facade_tiles> | 2026-12-01 |
+| `textures/poly_haven/rectangular_facade_tiles/rectangular_facade_tiles_arm_1k.jpg` | `rectangular_facade_tiles` | Charlotte Baglioni | CC0-1.0 | <https://polyhaven.com/a/rectangular_facade_tiles> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/modular_street_seating.bin` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/modular_street_seating_1k.gltf` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_armrests_arm_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_armrests_diff_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_armrests_nor_gl_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_connectors_arm_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_connectors_diff_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_connectors_nor_gl_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_supports_arm_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_supports_diff_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_supports_nor_gl_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_timber_arm_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_timber_diff_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/modular_street_seating_1k/textures/modular_street_seating_timber_nor_gl_1k.jpg` | `modular_street_seating` | Stuart Attenborrow | CC0-1.0 | <https://polyhaven.com/a/modular_street_seating> | 2026-12-01 |
+| `models/poly_haven/potted_plant_04_1k/potted_plant_04.bin` | `potted_plant_04` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/potted_plant_04> | 2026-12-01 |
+| `models/poly_haven/potted_plant_04_1k/potted_plant_04_1k.gltf` | `potted_plant_04` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/potted_plant_04> | 2026-12-01 |
+| `models/poly_haven/potted_plant_04_1k/textures/potted_plant_04_arm_1k.jpg` | `potted_plant_04` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/potted_plant_04> | 2026-12-01 |
+| `models/poly_haven/potted_plant_04_1k/textures/potted_plant_04_diff_1k.jpg` | `potted_plant_04` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/potted_plant_04> | 2026-12-01 |
+| `models/poly_haven/potted_plant_04_1k/textures/potted_plant_04_nor_gl_1k.jpg` | `potted_plant_04` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/potted_plant_04> | 2026-12-01 |
+| `models/poly_haven/wall_clock_1k/textures/wall_clock_arm_1k.jpg` | `wall_clock` | PierreB3D | CC0-1.0 | <https://polyhaven.com/a/wall_clock> | 2026-12-01 |
+| `models/poly_haven/wall_clock_1k/textures/wall_clock_diff_1k.jpg` | `wall_clock` | PierreB3D | CC0-1.0 | <https://polyhaven.com/a/wall_clock> | 2026-12-01 |
+| `models/poly_haven/wall_clock_1k/textures/wall_clock_glass_arm_1k.jpg` | `wall_clock` | PierreB3D | CC0-1.0 | <https://polyhaven.com/a/wall_clock> | 2026-12-01 |
+| `models/poly_haven/wall_clock_1k/textures/wall_clock_nor_gl_1k.jpg` | `wall_clock` | PierreB3D | CC0-1.0 | <https://polyhaven.com/a/wall_clock> | 2026-12-01 |
+| `models/poly_haven/wall_clock_1k/wall_clock.bin` | `wall_clock` | PierreB3D | CC0-1.0 | <https://polyhaven.com/a/wall_clock> | 2026-12-01 |
+| `models/poly_haven/wall_clock_1k/wall_clock_1k.gltf` | `wall_clock` | PierreB3D | CC0-1.0 | <https://polyhaven.com/a/wall_clock> | 2026-12-01 |
+| `models/poly_haven/WoodenTable_02_1k/WoodenTable_02.bin` | `WoodenTable_02` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WoodenTable_02> | 2026-12-01 |
+| `models/poly_haven/WoodenTable_02_1k/WoodenTable_02_1k.gltf` | `WoodenTable_02` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WoodenTable_02> | 2026-12-01 |
+| `models/poly_haven/WoodenTable_02_1k/textures/WoodenTable_02_arm_1k.jpg` | `WoodenTable_02` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WoodenTable_02> | 2026-12-01 |
+| `models/poly_haven/WoodenTable_02_1k/textures/WoodenTable_02_diff_1k.jpg` | `WoodenTable_02` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WoodenTable_02> | 2026-12-01 |
+| `models/poly_haven/WoodenTable_02_1k/textures/WoodenTable_02_nor_gl_1k.jpg` | `WoodenTable_02` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WoodenTable_02> | 2026-12-01 |
+| `models/poly_haven/classic_laptop_1k/classic_laptop.bin` | `classic_laptop` | Arrangemonk | CC0-1.0 | <https://polyhaven.com/a/classic_laptop> | 2026-12-01 |
+| `models/poly_haven/classic_laptop_1k/classic_laptop_1k.gltf` | `classic_laptop` | Arrangemonk | CC0-1.0 | <https://polyhaven.com/a/classic_laptop> | 2026-12-01 |
+| `models/poly_haven/classic_laptop_1k/textures/classic_laptop_arm_1k.jpg` | `classic_laptop` | Arrangemonk | CC0-1.0 | <https://polyhaven.com/a/classic_laptop> | 2026-12-01 |
+| `models/poly_haven/classic_laptop_1k/textures/classic_laptop_diff_1k.jpg` | `classic_laptop` | Arrangemonk | CC0-1.0 | <https://polyhaven.com/a/classic_laptop> | 2026-12-01 |
+| `models/poly_haven/classic_laptop_1k/textures/classic_laptop_nor_gl_1k.jpg` | `classic_laptop` | Arrangemonk | CC0-1.0 | <https://polyhaven.com/a/classic_laptop> | 2026-12-01 |
+| `models/poly_haven/metal_office_desk_1k/metal_office_desk.bin` | `metal_office_desk` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/metal_office_desk> | 2026-12-01 |
+| `models/poly_haven/metal_office_desk_1k/metal_office_desk_1k.gltf` | `metal_office_desk` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/metal_office_desk> | 2026-12-01 |
+| `models/poly_haven/metal_office_desk_1k/textures/metal_office_desk_arm_1k.jpg` | `metal_office_desk` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/metal_office_desk> | 2026-12-01 |
+| `models/poly_haven/metal_office_desk_1k/textures/metal_office_desk_diff_1k.jpg` | `metal_office_desk` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/metal_office_desk> | 2026-12-01 |
+| `models/poly_haven/metal_office_desk_1k/textures/metal_office_desk_nor_gl_1k.jpg` | `metal_office_desk` | Ulan Cabanilla | CC0-1.0 | <https://polyhaven.com/a/metal_office_desk> | 2026-12-01 |
+| `models/poly_haven/mid_century_lounge_chair_1k/mid_century_lounge_chair.bin` | `mid_century_lounge_chair` | Kuutti Siitonen | CC0-1.0 | <https://polyhaven.com/a/mid_century_lounge_chair> | 2026-12-01 |
+| `models/poly_haven/mid_century_lounge_chair_1k/mid_century_lounge_chair_1k.gltf` | `mid_century_lounge_chair` | Kuutti Siitonen | CC0-1.0 | <https://polyhaven.com/a/mid_century_lounge_chair> | 2026-12-01 |
+| `models/poly_haven/mid_century_lounge_chair_1k/textures/mid_century_lounge_chair_arm_1k.jpg` | `mid_century_lounge_chair` | Kuutti Siitonen | CC0-1.0 | <https://polyhaven.com/a/mid_century_lounge_chair> | 2026-12-01 |
+| `models/poly_haven/mid_century_lounge_chair_1k/textures/mid_century_lounge_chair_diff_1k.jpg` | `mid_century_lounge_chair` | Kuutti Siitonen | CC0-1.0 | <https://polyhaven.com/a/mid_century_lounge_chair> | 2026-12-01 |
+| `models/poly_haven/mid_century_lounge_chair_1k/textures/mid_century_lounge_chair_nor_gl_1k.jpg` | `mid_century_lounge_chair` | Kuutti Siitonen | CC0-1.0 | <https://polyhaven.com/a/mid_century_lounge_chair> | 2026-12-01 |
+| `models/poly_haven/modern_arm_chair_01_1k/modern_arm_chair_01.bin` | `modern_arm_chair_01` | Vibrant Nordic | CC0-1.0 | <https://polyhaven.com/a/modern_arm_chair_01> | 2026-12-01 |
+| `models/poly_haven/modern_arm_chair_01_1k/modern_arm_chair_01_1k.gltf` | `modern_arm_chair_01` | Vibrant Nordic | CC0-1.0 | <https://polyhaven.com/a/modern_arm_chair_01> | 2026-12-01 |
+| `models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_legs_arm_1k.jpg` | `modern_arm_chair_01` | Vibrant Nordic | CC0-1.0 | <https://polyhaven.com/a/modern_arm_chair_01> | 2026-12-01 |
+| `models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_legs_diff_1k.jpg` | `modern_arm_chair_01` | Vibrant Nordic | CC0-1.0 | <https://polyhaven.com/a/modern_arm_chair_01> | 2026-12-01 |
+| `models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_legs_nor_gl_1k.jpg` | `modern_arm_chair_01` | Vibrant Nordic | CC0-1.0 | <https://polyhaven.com/a/modern_arm_chair_01> | 2026-12-01 |
+| `models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_pillow_arm_1k.jpg` | `modern_arm_chair_01` | Vibrant Nordic | CC0-1.0 | <https://polyhaven.com/a/modern_arm_chair_01> | 2026-12-01 |
+| `models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_pillow_diff_1k.jpg` | `modern_arm_chair_01` | Vibrant Nordic | CC0-1.0 | <https://polyhaven.com/a/modern_arm_chair_01> | 2026-12-01 |
+| `models/poly_haven/modern_arm_chair_01_1k/textures/modern_arm_chair_01_pillow_nor_gl_1k.jpg` | `modern_arm_chair_01` | Vibrant Nordic | CC0-1.0 | <https://polyhaven.com/a/modern_arm_chair_01> | 2026-12-01 |
+| `models/poly_haven/modern_wooden_cabinet_1k/modern_wooden_cabinet.bin` | `modern_wooden_cabinet` | Patrik Pangerl | CC0-1.0 | <https://polyhaven.com/a/modern_wooden_cabinet> | 2026-12-01 |
+| `models/poly_haven/modern_wooden_cabinet_1k/modern_wooden_cabinet_1k.gltf` | `modern_wooden_cabinet` | Patrik Pangerl | CC0-1.0 | <https://polyhaven.com/a/modern_wooden_cabinet> | 2026-12-01 |
+| `models/poly_haven/modern_wooden_cabinet_1k/textures/modern_wooden_cabinet_arm_1k.jpg` | `modern_wooden_cabinet` | Patrik Pangerl | CC0-1.0 | <https://polyhaven.com/a/modern_wooden_cabinet> | 2026-12-01 |
+| `models/poly_haven/modern_wooden_cabinet_1k/textures/modern_wooden_cabinet_diff_1k.jpg` | `modern_wooden_cabinet` | Patrik Pangerl | CC0-1.0 | <https://polyhaven.com/a/modern_wooden_cabinet> | 2026-12-01 |
+| `models/poly_haven/modern_wooden_cabinet_1k/textures/modern_wooden_cabinet_nor_gl_1k.jpg` | `modern_wooden_cabinet` | Patrik Pangerl | CC0-1.0 | <https://polyhaven.com/a/modern_wooden_cabinet> | 2026-12-01 |
+| `models/poly_haven/projector_screen_1k/projector_screen.bin` | `projector_screen` | PeterM | CC0-1.0 | <https://polyhaven.com/a/projector_screen> | 2026-12-01 |
+| `models/poly_haven/projector_screen_1k/projector_screen_1k.gltf` | `projector_screen` | PeterM | CC0-1.0 | <https://polyhaven.com/a/projector_screen> | 2026-12-01 |
+| `models/poly_haven/projector_screen_1k/textures/projector_screen_arm_1k.jpg` | `projector_screen` | PeterM | CC0-1.0 | <https://polyhaven.com/a/projector_screen> | 2026-12-01 |
+| `models/poly_haven/projector_screen_1k/textures/projector_screen_diff_1k.jpg` | `projector_screen` | PeterM | CC0-1.0 | <https://polyhaven.com/a/projector_screen> | 2026-12-01 |
+| `models/poly_haven/projector_screen_1k/textures/projector_screen_frame_arm_1k.jpg` | `projector_screen` | PeterM | CC0-1.0 | <https://polyhaven.com/a/projector_screen> | 2026-12-01 |
+| `models/poly_haven/projector_screen_1k/textures/projector_screen_frame_diff_1k.jpg` | `projector_screen` | PeterM | CC0-1.0 | <https://polyhaven.com/a/projector_screen> | 2026-12-01 |
+| `models/poly_haven/projector_screen_1k/textures/projector_screen_frame_nor_gl_1k.jpg` | `projector_screen` | PeterM | CC0-1.0 | <https://polyhaven.com/a/projector_screen> | 2026-12-01 |
+| `models/poly_haven/projector_screen_1k/textures/projector_screen_nor_gl_1k.jpg` | `projector_screen` | PeterM | CC0-1.0 | <https://polyhaven.com/a/projector_screen> | 2026-12-01 |
+| `models/poly_haven/sofa_03_1k/sofa_03.bin` | `sofa_03` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/sofa_03> | 2026-12-01 |
+| `models/poly_haven/sofa_03_1k/sofa_03_1k.gltf` | `sofa_03` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/sofa_03> | 2026-12-01 |
+| `models/poly_haven/sofa_03_1k/textures/sofa_03_diff_1k.jpg` | `sofa_03` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/sofa_03> | 2026-12-01 |
+| `models/poly_haven/sofa_03_1k/textures/sofa_03_nor_gl_1k.jpg` | `sofa_03` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/sofa_03> | 2026-12-01 |
+| `models/poly_haven/sofa_03_1k/textures/sofa_03_rough_1k.jpg` | `sofa_03` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/sofa_03> | 2026-12-01 |
+| `models/poly_haven/steel_frame_shelves_01_1k/steel_frame_shelves_01.bin` | `steel_frame_shelves_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/steel_frame_shelves_01> | 2026-12-01 |
+| `models/poly_haven/steel_frame_shelves_01_1k/steel_frame_shelves_01_1k.gltf` | `steel_frame_shelves_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/steel_frame_shelves_01> | 2026-12-01 |
+| `models/poly_haven/steel_frame_shelves_01_1k/textures/steel_frame_shelves_01_arm_1k.jpg` | `steel_frame_shelves_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/steel_frame_shelves_01> | 2026-12-01 |
+| `models/poly_haven/steel_frame_shelves_01_1k/textures/steel_frame_shelves_01_diff_1k.jpg` | `steel_frame_shelves_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/steel_frame_shelves_01> | 2026-12-01 |
+| `models/poly_haven/steel_frame_shelves_01_1k/textures/steel_frame_shelves_01_nor_gl_1k.jpg` | `steel_frame_shelves_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/steel_frame_shelves_01> | 2026-12-01 |
+| `models/poly_haven/standing_picture_frame_01_1k/standing_picture_frame_01.bin` | `standing_picture_frame_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/standing_picture_frame_01> | 2026-12-01 |
+| `models/poly_haven/standing_picture_frame_01_1k/standing_picture_frame_01_1k.gltf` | `standing_picture_frame_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/standing_picture_frame_01> | 2026-12-01 |
+| `models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_arm_1k.jpg` | `standing_picture_frame_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/standing_picture_frame_01> | 2026-12-01 |
+| `models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_artwork_diff_1k.jpg` | `standing_picture_frame_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/standing_picture_frame_01> | 2026-12-01 |
+| `models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_artwork_nor_gl_1k.jpg` | `standing_picture_frame_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/standing_picture_frame_01> | 2026-12-01 |
+| `models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_artwork_rough_1k.jpg` | `standing_picture_frame_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/standing_picture_frame_01> | 2026-12-01 |
+| `models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_diff_1k.jpg` | `standing_picture_frame_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/standing_picture_frame_01> | 2026-12-01 |
+| `models/poly_haven/standing_picture_frame_01_1k/textures/standing_picture_frame_01_nor_gl_1k.jpg` | `standing_picture_frame_01` | James Ray Cock | CC0-1.0 | <https://polyhaven.com/a/standing_picture_frame_01> | 2026-12-01 |
+| `models/poly_haven/WetFloorSign_01_1k/WetFloorSign_01.bin` | `WetFloorSign_01` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WetFloorSign_01> | 2026-12-01 |
+| `models/poly_haven/WetFloorSign_01_1k/WetFloorSign_01_1k.gltf` | `WetFloorSign_01` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WetFloorSign_01> | 2026-12-01 |
+| `models/poly_haven/WetFloorSign_01_1k/textures/WetFloorSign_01_arm_1k.jpg` | `WetFloorSign_01` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WetFloorSign_01> | 2026-12-01 |
+| `models/poly_haven/WetFloorSign_01_1k/textures/WetFloorSign_01_diff_1k.jpg` | `WetFloorSign_01` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WetFloorSign_01> | 2026-12-01 |
+| `models/poly_haven/WetFloorSign_01_1k/textures/WetFloorSign_01_nor_gl_1k.jpg` | `WetFloorSign_01` | Fran Calvente | CC0-1.0 | <https://polyhaven.com/a/WetFloorSign_01> | 2026-12-01 |
+| `models/poly_haven/fire_alarm_1k/fire_alarm.bin` | `fire_alarm` | Slinc | CC0-1.0 | <https://polyhaven.com/a/fire_alarm> | 2026-12-01 |
+| `models/poly_haven/fire_alarm_1k/fire_alarm_1k.gltf` | `fire_alarm` | Slinc | CC0-1.0 | <https://polyhaven.com/a/fire_alarm> | 2026-12-01 |
+| `models/poly_haven/fire_alarm_1k/textures/fire_alarm_arm_1k.jpg` | `fire_alarm` | Slinc | CC0-1.0 | <https://polyhaven.com/a/fire_alarm> | 2026-12-01 |
+| `models/poly_haven/fire_alarm_1k/textures/fire_alarm_diff_1k.jpg` | `fire_alarm` | Slinc | CC0-1.0 | <https://polyhaven.com/a/fire_alarm> | 2026-12-01 |
+| `models/poly_haven/fire_alarm_1k/textures/fire_alarm_nor_gl_1k.jpg` | `fire_alarm` | Slinc | CC0-1.0 | <https://polyhaven.com/a/fire_alarm> | 2026-12-01 |
+| `models/poly_haven/security_camera_01_1k/security_camera_01.bin` | `security_camera_01` | Alexander Otterbeck, Yann Kervran | CC0-1.0 | <https://polyhaven.com/a/security_camera_01> | 2026-12-01 |
+| `models/poly_haven/security_camera_01_1k/security_camera_01_1k.gltf` | `security_camera_01` | Alexander Otterbeck, Yann Kervran | CC0-1.0 | <https://polyhaven.com/a/security_camera_01> | 2026-12-01 |
+| `models/poly_haven/security_camera_01_1k/textures/security_camera_01_arm_1k.jpg` | `security_camera_01` | Alexander Otterbeck, Yann Kervran | CC0-1.0 | <https://polyhaven.com/a/security_camera_01> | 2026-12-01 |
+| `models/poly_haven/security_camera_01_1k/textures/security_camera_01_diff_1k.jpg` | `security_camera_01` | Alexander Otterbeck, Yann Kervran | CC0-1.0 | <https://polyhaven.com/a/security_camera_01> | 2026-12-01 |
+| `models/poly_haven/security_camera_01_1k/textures/security_camera_01_nor_gl_1k.jpg` | `security_camera_01` | Alexander Otterbeck, Yann Kervran | CC0-1.0 | <https://polyhaven.com/a/security_camera_01> | 2026-12-01 |
+| `models/poly_haven/standing_chalkboard_01_1k/standing_chalkboard_01.bin` | `standing_chalkboard_01` | ParzivalCG | CC0-1.0 | <https://polyhaven.com/a/standing_chalkboard_01> | 2026-12-01 |
+| `models/poly_haven/standing_chalkboard_01_1k/standing_chalkboard_01_1k.gltf` | `standing_chalkboard_01` | ParzivalCG | CC0-1.0 | <https://polyhaven.com/a/standing_chalkboard_01> | 2026-12-01 |
+| `models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_board_arm_1k.jpg` | `standing_chalkboard_01` | ParzivalCG | CC0-1.0 | <https://polyhaven.com/a/standing_chalkboard_01> | 2026-12-01 |
+| `models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_board_diff_1k.jpg` | `standing_chalkboard_01` | ParzivalCG | CC0-1.0 | <https://polyhaven.com/a/standing_chalkboard_01> | 2026-12-01 |
+| `models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_board_nor_gl_1k.jpg` | `standing_chalkboard_01` | ParzivalCG | CC0-1.0 | <https://polyhaven.com/a/standing_chalkboard_01> | 2026-12-01 |
+| `models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_frame_arm_1k.jpg` | `standing_chalkboard_01` | ParzivalCG | CC0-1.0 | <https://polyhaven.com/a/standing_chalkboard_01> | 2026-12-01 |
+| `models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_frame_diff_1k.jpg` | `standing_chalkboard_01` | ParzivalCG | CC0-1.0 | <https://polyhaven.com/a/standing_chalkboard_01> | 2026-12-01 |
+| `models/poly_haven/standing_chalkboard_01_1k/textures/standing_chalkboard_01_frame_nor_gl_1k.jpg` | `standing_chalkboard_01` | ParzivalCG | CC0-1.0 | <https://polyhaven.com/a/standing_chalkboard_01> | 2026-12-01 |
+| `textures/poly_haven/asphalt_02/asphalt_02_diff_1k.jpg` | `asphalt_02` | Rob Tuytel | CC0-1.0 | <https://polyhaven.com/a/asphalt_02> | 2026-12-01 |
+| `textures/poly_haven/asphalt_02/asphalt_02_nor_gl_1k.jpg` | `asphalt_02` | Rob Tuytel | CC0-1.0 | <https://polyhaven.com/a/asphalt_02> | 2026-12-01 |
+| `textures/poly_haven/asphalt_02/asphalt_02_arm_1k.jpg` | `asphalt_02` | Rob Tuytel | CC0-1.0 | <https://polyhaven.com/a/asphalt_02> | 2026-12-01 |
+| `textures/poly_haven/precast_stone_paving/precast_stone_paving_diff_1k.jpg` | `precast_stone_paving` | Dimitrios Savva | CC0-1.0 | <https://polyhaven.com/a/precast_stone_paving> | 2026-12-01 |
+| `textures/poly_haven/precast_stone_paving/precast_stone_paving_nor_gl_1k.jpg` | `precast_stone_paving` | Dimitrios Savva | CC0-1.0 | <https://polyhaven.com/a/precast_stone_paving> | 2026-12-01 |
+| `textures/poly_haven/precast_stone_paving/precast_stone_paving_arm_1k.jpg` | `precast_stone_paving` | Dimitrios Savva | CC0-1.0 | <https://polyhaven.com/a/precast_stone_paving> | 2026-12-01 |
 
 Licences : Poly Haven <https://polyhaven.com/license>, ambientCG
 <https://ambientcg.com/license>, Quaternius <https://quaternius.com/>, CC0 1.0

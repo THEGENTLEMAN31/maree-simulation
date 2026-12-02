@@ -34,6 +34,7 @@ from urllib.parse import urlparse
 import numpy as np
 
 from maree.v3.adapters.physics import JuPedSimCrowd
+from maree.v3.agents.knowledge import Belief, Source
 from maree.v3.api.dossier import agent_dossier
 from maree.v3.api.frames import (
     PROTOCOL_VERSION,
@@ -51,7 +52,7 @@ from maree.v3.world.generate import build
 from maree.v3.world.loader import load
 from maree.v3.world.navgraph import NavigationGraph
 from maree.v3.world.simartifact import build_sim_artifact
-from maree.v3.world.worldspec import Point, WorldSpec
+from maree.v3.world.worldspec import Level, Point, WorldSpec
 
 POLICIES: dict[str, PolicyName] = {
     "rules": PolicyName.RULES,
@@ -78,19 +79,23 @@ _SLUG_RE = re.compile(r"[^a-zA-Z0-9_-]+")
 WORLD_META: dict[str, tuple[str, str]] = {
     "mall_aubel": (
         "Mall Aubel",
-        "Centre commercial sur 2 niveaux avec atrium central et escalators (48×32 m)",
+        "Centre commercial sur 2 niveaux avec atrium central et escalators (72×48 m)",
     ),
     "museum_aubel": (
         "Musée Aubel",
-        "Musée d'art de plain-pied avec galerie centrale en goulot et rotonde (44×28 m)",
+        "Musée d'art de plain-pied avec galerie centrale en goulot et rotonde (64×42 m)",
     ),
     "station_aubel": (
         "Gare / Métro Aubel",
-        "Hall de transit multimodal avec ligne de portiques et quais nord/sud (52×26 m)",
+        "Hall de transit multimodal avec ligne de portiques et quais nord/sud (78×38 m)",
     ),
     "conference_aubel": (
         "Centre de Conférences Aubel",
-        "Foyer vitré, grand auditorium avec scène/gradins et galerie latérale (46×30 m)",
+        "Foyer vitré, grand auditorium avec scène/gradins et galerie latérale (68×44 m)",
+    ),
+    "immeuble_aubel": (
+        "Immeuble Aubel",
+        "Immeuble mixte R+3 (4 niveaux L0–L3, bureaux & logements) cloisonné en vraies pièces avec cage d'escalier centrale (52×36 m)",
     ),
     "hall_3": (
         "Hall de Référence",
@@ -300,6 +305,92 @@ def _small_tier_available() -> bool:
         return False
 
 
+def _distribute_across_levels(world: WorldSpec, total: int) -> list[tuple[str, int]]:
+    """Répartit ``total`` agents sur tous les étages d'un bâtiment multi-niveaux."""
+    if total <= 0 or not world.levels:
+        return []
+    weights = [
+        max(1.0, sum(float(s.occupancy or 20.0) for s in lv.spaces))
+        for lv in world.levels
+    ]
+    total_w = sum(weights)
+    raw = [total * w / total_w for w in weights]
+    counts = [math.floor(x) for x in raw]
+    remainder = total - sum(counts)
+    # attribue le reste aux plus grands résidus (déterministe)
+    order = sorted(
+        range(len(raw)),
+        key=lambda idx: (-(raw[idx] - counts[idx]), idx),
+    )
+    for idx in order[:remainder]:
+        counts[idx] += 1
+    return [(lv.id, cnt) for lv, cnt in zip(world.levels, counts, strict=True) if cnt > 0]
+
+
+def _assign_realistic_exit_knowledge(
+    sim: Simulation, world: WorldSpec, default_level: Level
+) -> None:
+    """Attribue des sorties connues réalistes selon l'étage et le point de spawn.
+
+    - Sur un étage possédant ses propres issues (ex. ``L0`` ou ``mall_aubel L1``),
+      les agents reçoivent les issues de leur étage les plus proches.
+    - Sur un étage sans issue extérieure (ex. ``immeuble_aubel L1–L3``), les
+      occupants visent les issues du rez-de-chaussée via la cage d'escalier.
+    """
+    ground_exits = world.levels[0].exits if world.levels else default_level.exits
+    exits_by_level: dict[str, list[tuple[str, Point]]] = {}
+    for lv in world.levels:
+        src_exits = lv.exits if lv.exits else ground_exits
+        exits_by_level[lv.id] = [
+            (
+                e.id,
+                (
+                    (e.segment[0][0] + e.segment[1][0]) / 2.0,
+                    (e.segment[0][1] + e.segment[1][1]) / 2.0,
+                ),
+            )
+            for e in src_exits
+        ]
+
+    for inst in sim.scene.instances.values():
+        lv_id = (
+            sim.scene.navgraph.level_of_space(inst.space_id)
+            if sim.scene.navgraph is not None
+            else None
+        ) or default_level.id
+        exit_midpoints = exits_by_level.get(lv_id) or exits_by_level.get(
+            default_level.id, []
+        )
+        if not exit_midpoints:
+            continue
+        ranked = sorted(
+            (math.dist(inst.point, mid), eid) for eid, mid in exit_midpoints
+        )
+        agent = inst.agent
+        base_conf = agent.traits.spatial_confidence
+        if agent.archetype in ("habitue", "agent_de_securite"):
+            chosen = [eid for _, eid in ranked]
+            step = 0.03
+            floor_conf = 0.35
+        else:
+            chosen = [ranked[0][1]]
+            if len(ranked) >= 2 and ranked[1][0] <= max(ranked[0][0] * 1.8, 22.0):
+                chosen.append(ranked[1][1])
+            step = 0.05
+            floor_conf = 0.30
+
+        agent.known_exits = frozenset(chosen)
+        for key in list(agent.knowledge.beliefs):
+            if key.startswith("exit:"):
+                del agent.knowledge.beliefs[key]
+        for rank, label in enumerate(chosen):
+            conf = max(floor_conf, min(0.98, base_conf + 0.06 - step * rank))
+            agent.knowledge.set(
+                f"exit:{label}",
+                Belief(label, conf, Source.CONNU, 0),
+            )
+
+
 def build_simulation(
     *,
     world_spec: str = DEFAULT_WORLD,
@@ -311,6 +402,7 @@ def build_simulation(
     seed: int = 7,
     smoke_tick: int = DEFAULT_SMOKE_TICK,
     llm_url: str | None = None,
+    multi_level: bool = True,
 ) -> tuple[Simulation, list[Timestep]]:
     """Construit une simulation et sa timeline d'événements pour le serveur."""
     world = load_world(world_spec)
@@ -318,8 +410,6 @@ def build_simulation(
     if level not in level_ids:
         level = level_ids[0] if level_ids else "L0"
     level_spec = world.level(level)
-    phys = _physics(world, level, seed)
-    steps_per_tick = max(1, round(tick_seconds / phys.dt))
 
     pol: PolicyName = (
         POLICIES.get(str(policy), PolicyName.RULES)
@@ -334,24 +424,59 @@ def build_simulation(
         if not _small_tier_available():
             agent_alias = "decision"
 
-    sim = Simulation(
-        seed=seed,
-        policy=pol,
-        physics=phys,
-        physics_steps_per_tick=steps_per_tick,
-        tick_seconds=tick_seconds,
-        speaking=True,
-        run_id=f"serve_{world.id}_{level.lower()}_{pol_str}_s{seed}",
-    ).build(world)
+    use_multilevel = (
+        multi_level
+        and len(world.levels) > 1
+        and bool(world.vertical)
+        and level == world.levels[0].id
+    )
 
-    exit_ids = [e.id for e in level_spec.exits]
-    all_exits = frozenset(exit_ids)
-    main_exits = frozenset({exit_ids[0]}) if exit_ids else all_exits
-    for archetype, count in _archetype_counts(n_agents):
-        if count <= 0:
-            continue
-        known = all_exits if archetype in ("habitue", "agent_de_securite") else main_exits
-        sim.spawn(archetype, count, known, llm_alias=agent_alias, level=level)
+    if use_multilevel:
+        lvl_crowds = {
+            lv.id: _physics(world, lv.id, seed + idx)
+            for idx, lv in enumerate(world.levels)
+        }
+        dt = next(iter(lvl_crowds.values())).dt
+        steps_per_tick = max(1, round(tick_seconds / dt))
+        sim = Simulation(
+            seed=seed,
+            policy=pol,
+            physics=None,
+            level_physics=lvl_crowds,
+            physics_steps_per_tick=steps_per_tick,
+            tick_seconds=tick_seconds,
+            speaking=True,
+            run_id=f"serve_{world.id}_{level.lower()}_{pol_str}_s{seed}",
+        ).build(world)
+        ground_exits = frozenset(e.id for e in world.levels[0].exits)
+        for lv_id, lv_count in _distribute_across_levels(world, n_agents):
+            lv_exits = frozenset(e.id for e in world.level(lv_id).exits) or ground_exits
+            for archetype, count in _archetype_counts(lv_count):
+                if count <= 0:
+                    continue
+                sim.spawn(archetype, count, lv_exits, llm_alias=agent_alias, level=lv_id)
+    else:
+        phys = _physics(world, level, seed)
+        steps_per_tick = max(1, round(tick_seconds / phys.dt))
+        sim = Simulation(
+            seed=seed,
+            policy=pol,
+            physics=phys,
+            physics_steps_per_tick=steps_per_tick,
+            tick_seconds=tick_seconds,
+            speaking=True,
+            run_id=f"serve_{world.id}_{level.lower()}_{pol_str}_s{seed}",
+        ).build(world)
+        exit_ids = [e.id for e in level_spec.exits]
+        all_exits = frozenset(exit_ids) or frozenset(
+            e.id for e in world.levels[0].exits
+        )
+        for archetype, count in _archetype_counts(n_agents):
+            if count <= 0:
+                continue
+            sim.spawn(archetype, count, all_exits, llm_alias=agent_alias, level=level)
+
+    _assign_realistic_exit_knowledge(sim, world, level_spec)
 
     origin = _hazard_origin(world, level)
     timeline = [

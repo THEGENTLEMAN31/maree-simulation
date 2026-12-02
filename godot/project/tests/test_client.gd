@@ -454,7 +454,7 @@ func _offline_world3d() -> void:
 	_check(load("res://scenes/iso.tscn") != null and load("res://scenes/top.tscn") != null, "3D : iso.tscn et top.tscn restent chargeables")
 	# Environnement lumineux + brouillard atmosphérique + HUD propre + Lobby 4 mondes
 	_check(w._env != null and w._env.background_mode == Environment.BG_SKY and w._env.fog_enabled, "3D env : ciel procédural lumineux + fog actif")
-	_check(w._cam.fov <= 47.0, "3D caméra : FOV architectural serré (%.1f)" % w._cam.fov)
+	_check(w._cam.fov <= 54.0, "3D caméra : FOV architectural naturel (%.1f)" % w._cam.fov)
 	_check(not w._drawer.visible, "3D HUD : tiroir Directeur de crise replié par défaut")
 	_check(w._lobby != null and w._local_worlds.size() >= 4, "3D Lobby : 4 mondes locaux découverts (%d)" % w._local_worlds.size())
 	_check(w._lobby_cards.size() >= 4, "3D Lobby : 4 cartes mondes affichées (%d)" % w._lobby_cards.size())
@@ -482,10 +482,10 @@ func _offline_world3d() -> void:
 	var mall: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/mall_aubel.json"))
 	mall["world_id"] = "mall_aubel"
 	mall["type"] = "world"
-	w._handle(JSON.stringify(mall))
+	_send_world(w, mall)
 	_check(w._level_nodes.size() == 2, "3D world mall : 2 niveaux construits")
-	_check(abs(float(w._level_nodes["L1"]["elev"]) - 4.5) < 0.001, "3D world mall : élévation L1 = 4,5 m")
-	_check((w._level_nodes["L1"]["root"] as Node3D).position.y == 4.5, "3D world mall : niveau posé à y = élévation")
+	_check(abs(float(w._level_nodes["L1"]["elev"]) - 5.0) < 0.001, "3D world mall : élévation L1 = 5,0 m")
+	_check((w._level_nodes["L1"]["root"] as Node3D).position.y == 5.0, "3D world mall : niveau posé à y = élévation")
 	var ids: Array = w._exit_nodes.keys()
 	ids.sort()
 	_check(ids == ["A", "B", "C", "D", "E"], "3D world mall : 5 portiques d'issue (A–E)")
@@ -500,9 +500,9 @@ func _offline_world3d() -> void:
 	w._find_nodes(w._world_root, "MeshInstance3D", meshes)
 	_check(meshes.size() > 60, "3D world mall : géométrie + mobilier instanciés (%d meshes)" % meshes.size())
 	_check(w._exterior_root.get_child_count() > 15, "3D parvis extérieur : plaza + passages + contexte (%d nœuds)" % w._exterior_root.get_child_count())
-	_check(w._d_dist < 48.0 * 0.9, "3D caméra : cadrage plein cadre (dist=%.1f)" % w._d_dist)
+	_check(w._d_dist < 72.0 * 0.9, "3D caméra : cadrage plein cadre (dist=%.1f)" % w._d_dist)
 	w.set_floor_mode("cut")
-	_check((w._level_nodes["L1"]["root"] as Node3D).visible and not (w._level_nodes["L1"]["walls"] as Node3D).visible, "3D coupe multi-étages : L1 visible en coupe translucide")
+	_check((w._level_nodes["L1"]["root"] as Node3D).visible and (w._level_nodes["L1"]["walls"] as Node3D).visible and not (w._level_nodes["L1"]["south_walls"] as Node3D).visible, "3D coupe multi-étages : L1 visible en coupe sectionnelle (murs & mobilier visibles, façade Sud ouverte)")
 
 	# mondes 3 & 4 : station_aubel + conference_aubel depuis leurs JSON embarqués
 	for extra_id in ["station_aubel", "conference_aubel"]:
@@ -512,7 +512,7 @@ func _offline_world3d() -> void:
 		if typeof(ed) == TYPE_DICTIONARY:
 			(ed as Dictionary)["type"] = "world"
 			(ed as Dictionary)["world_id"] = extra_id
-			w._handle(JSON.stringify(ed))
+			_send_world(w, ed as Dictionary)
 			_check(w._world_id == extra_id and w._exit_nodes.size() >= 3, "3D world %s : construit (%d issues)" % [extra_id, w._exit_nodes.size()])
 
 	# monde 2 : un musée, donné uniquement par les données de la trame
@@ -536,7 +536,7 @@ func _offline_world3d() -> void:
 		}],
 		"hazards": [{"id": "F_SALLE", "kind": "fire", "level": "L0", "position": [22.0, 14.0]}],
 	}
-	w._handle(JSON.stringify(museum))
+	_send_world(w, museum)
 	var mids: Array = w._exit_nodes.keys()
 	mids.sort()
 	_check(w._level_nodes.size() == 1 and mids == ["A", "B", "C"], "3D world musée : reconstruit à partir des données seules (3 issues)")
@@ -556,17 +556,19 @@ func _offline_world3d() -> void:
 	_check(a1.body.get_child_count() > 0, "3D personnage : corps instancié (Quaternius CC0)")
 	_check(a1.roles.has("idle") and a1.roles.has("walk") and a1.roles.has("sprint") and a1.roles.has("emote"), "3D personnage : animations Idle/Walk/Run/Wave liées")
 
-	# décision : croyance -> couleur de l'anneau
+	# décision : croyance -> couleur de l'anneau (RGB, alpha discret par défaut)
 	w._handle(JSON.stringify({"v": 3, "type": "decision", "agent": "1", "archetype": "famille", "action": "go_exit", "target": "B", "reason": "B est proche", "arm": "rules"}))
-	_check(a1.ring_mat.albedo_color.is_equal_approx(Color("#f59e0b")), "3D décision : anneau ambre pour la croyance B")
+	var rc1: Color = a1.ring_mat.albedo_color
+	_check(Color(rc1.r, rc1.g, rc1.b).is_equal_approx(Color("#f59e0b")), "3D décision : anneau ambre pour la croyance B")
 	w._handle(JSON.stringify({"v": 3, "type": "decision", "agent": "2", "archetype": "agent_de_securite", "action": "guide", "target": "A", "arm": "rules"}))
 	var a2: Node3D = w._actors["A02"]
-	_check(a2.emote_until > 0.0 and a2.ring_mat.albedo_color.is_equal_approx(Color("#38bdf8")), "3D décision guide : anneau cyan + emote")
+	var rc2: Color = a2.ring_mat.albedo_color
+	_check(a2.emote_until > 0.0 and Color(rc2.r, rc2.g, rc2.b).is_equal_approx(Color("#38bdf8")), "3D décision guide : anneau cyan + emote")
 	_check("GUIDING" in w._state_label("A02"), "3D décision guide : callout [GUIDING]")
 
-	# fumée
+	# fumée (volumétrique multi-couches sans anneau rouge jouet)
 	w._handle(JSON.stringify({"v": 3, "type": "hazard", "source": "smoke", "visible": true, "origin": [12.0, 10.0], "radius": 6.0, "t_trait": 6}))
-	_check(w._smoke_fx != null and w._smoke_ring != null, "3D hazard smoke : particules + anneau d'alerte")
+	_check(w._smoke_fx != null, "3D hazard smoke : panache volumétrique actif")
 	_check(a1.threatened and "SMOKE" in w._state_label("A01"), "3D hazard smoke : agents proches menacés")
 	w._handle(JSON.stringify({"v": 3, "type": "hazard", "source": "exit_closed", "exit": "B"}))
 	_check(w._closed_exits.get("B", false), "3D hazard exit_closed : issue B fermée")
@@ -651,7 +653,7 @@ func _offline_world3d() -> void:
 		var wd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/%s.json" % wid))
 		wd["type"] = "world"
 		wd["world_id"] = wid
-		w._handle(JSON.stringify(wd))
+		_send_world(w, wd)
 		var lm: Node = w._world_root.get_node_or_null("WorldLandmarks")
 		_check(w._world_theme == wid and lm != null and lm.get_child_count() > 0, "3D thème %s : atmosphère + repères 3D construits" % wid)
 		theme_skies[wid] = w._sky_mat.sky_top_color
@@ -743,17 +745,19 @@ func _offline_world3d() -> void:
 	_check(typeof(imm) == TYPE_DICTIONARY, "3D JSON immeuble_aubel : fichier valide")
 	imm["type"] = "world"
 	imm["world_id"] = "immeuble_aubel"
-	w._handle(JSON.stringify(imm))
+	_send_world(w, imm)
 	var imm_exits: Array = w._exit_nodes.keys()
 	imm_exits.sort()
-	_check(w._world_id == "immeuble_aubel" and w._level_nodes.size() == 2 and imm_exits == ["A", "B", "C", "D", "E"], "3D world immeuble_aubel : 2 niveaux, 5 issues (A–E)")
-	_check(absf(float(w._level_nodes["L1"]["elev"]) - 3.4) < 0.001, "3D immeuble_aubel : hauteur sous plafond 3.4 m")
+	_check(w._world_id == "immeuble_aubel" and w._level_nodes.size() >= 4 and imm_exits == ["A", "B", "C"], "3D world immeuble_aubel : 4 niveaux (R+3), 3 issues RDC (A–C, zéro issue flottante)")
+	_check(absf(float(w._level_nodes["L1"]["elev"]) - 4.2) < 0.001, "3D immeuble_aubel : hauteur sous plafond 4.2 m")
 	w.set_floor_mode("cut")
-	_check((w._level_nodes["L1"]["shell"] as Node3D).visible and not (w._level_nodes["L1"]["walls"] as Node3D).visible, "3D immeuble_aubel Cut : coquille extérieure L1 visible en coupe")
-	w._handle(JSON.stringify({"v": 3, "type": "hello", "run_id": "imm_llm", "level": "L0", "policy": "llm", "world": {"id": "immeuble_aubel", "levels": ["L0", "L1"]}, "capabilities": ["snapshot", "inject"]}))
-	w._handle(JSON.stringify({"v": 3, "type": "snapshot", "tick": 1, "agents": {"1": [6.0, 4.0], "2": [18.0, 12.0]}}))
+	_check((w._level_nodes["L1"]["walls"] as Node3D).visible and (w._level_nodes["L1"]["furn"] as Node3D).visible and not (w._level_nodes["L1"]["south_walls"] as Node3D).visible, "3D immeuble_aubel Cut : coupe sectionnelle L1–L3 (intérieurs meublés visibles)")
+	w._handle(JSON.stringify({"v": 3, "type": "hello", "run_id": "imm_llm", "level": "L0", "policy": "llm", "world": {"id": "immeuble_aubel", "levels": ["L0", "L1", "L2", "L3"]}, "capabilities": ["snapshot", "inject"]}))
+	w._handle(JSON.stringify({"v": 3, "type": "snapshot", "tick": 1, "agents": {"1": [6.0, 4.0], "2": [18.0, 12.0], "3": [24.0, 14.0]}, "levels": {"1": "L0", "2": "L2", "3": "L3"}}))
 	var b1: Node3D = w._actors["A01"]
 	var b2: Node3D = w._actors["A02"]
+	var b3: Node3D = w._actors["A03"]
+	_check(absf(b1.goal.y) < 0.01 and absf(b2.goal.y - 8.4) < 0.01 and absf(b3.goal.y - 12.6) < 0.01, "3D multi-étages : élévation par agent L0/L2/L3 (%.1f / %.1f / %.1f)" % [b1.goal.y, b2.goal.y, b3.goal.y])
 	_check(absf(b1.anim_offset - b2.anim_offset) > 0.001, "3D locomotion : phase d'animation décalée par agent")
 	w._handle(JSON.stringify({"v": 3, "type": "decision", "agent": "1", "archetype": "habitue", "action": "go_exit", "target": "A", "arm": "llm", "fallback": false}))
 	_check(w._llm_live_count == 1 and "IA LLM active" in w._llm_badge_lbl.text, "3D badge LLM : IA LLM active affiché sur décision LLM réelle")
@@ -773,4 +777,54 @@ func _offline_world3d() -> void:
 	w._launch_from_lobby("immeuble_aubel")
 	_check(not w._pending_launch.is_empty() or w._demo, "3D Lobby Lancer : tente une reconnexion WS avant tout repli Démo")
 	w._pending_launch.clear()
+
+	# 8) Contrats v3 rebuild : portals + vertical en WS, zéro Label3D de zone au sol, Quaternius 1.72 m
+	var imm_ws: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/immeuble_aubel.json"))
+	imm_ws["type"] = "world"
+	imm_ws["world_id"] = "immeuble_aubel"
+	_send_world(w, imm_ws)
+	var vlink: Node = w._world_root.get_node_or_null("Link_ST_MAIN")
+	_check(vlink != null and vlink.get_child_count() > 0, "3D vertical WS : lien Link_ST_MAIN construit (%d enfants)" % (vlink.get_child_count() if vlink != null else 0))
+	var walls_with_portals: int = (w._level_nodes["L0"]["walls"] as Node3D).get_child_count()
+	var imm_no_portals: Dictionary = imm_ws.duplicate(true)
+	(imm_no_portals["levels"][0] as Dictionary)["portals"] = []
+	_send_world(w, imm_no_portals)
+	var walls_no_portals: int = (w._level_nodes["L0"]["walls"] as Node3D).get_child_count()
+	_check(walls_with_portals > walls_no_portals, "3D portals WS : les portails génèrent des cadres de porte (%d > %d)" % [walls_with_portals, walls_no_portals])
+	_send_world(w, imm_ws)
+	await process_frame
+	var world_labels: Array = []
+	w._find_nodes(w._world_root, "Label3D", world_labels)
+	var floor_zone_labels: int = 0
+	for lb_v in world_labels:
+		var lb: Label3D = lb_v
+		if absf(lb.rotation.x) > 0.5 or lb.position.y < 0.5:
+			floor_zone_labels += 1
+	var level_labels_count: int = 0
+	for lid in w._level_nodes:
+		level_labels_count += (w._level_nodes[lid].get("labels", []) as Array).size()
+	_check(floor_zone_labels == 0 and level_labels_count == 0, "3D anti-slop : zéro Label3D de zone plaqué au sol (%d sol, %d niveau)" % [floor_zone_labels, level_labels_count])
+	var quat_count: int = 0
+	for mp in w._char_models:
+		if str(mp).contains("quaternius_"):
+			quat_count += 1
+	_check(quat_count >= 5, "3D personnages : %d modèles Quaternius CC0 préservés" % quat_count)
+	_check(absf(w._actor_mgr.HUMAN_H - 1.72) < 0.001, "3D personnages : proportion HUMAN_H = 1.72 m préservée")
+	_clear_all_meshes(w)
 	w.queue_free()
+	await process_frame
+
+
+func _send_world(w: Node, data: Dictionary) -> void:
+	if w.get("_world_root") != null:
+		_clear_all_meshes(w._world_root)
+	if w.get("_exterior_root") != null:
+		_clear_all_meshes(w._exterior_root)
+	w._handle(JSON.stringify(data))
+
+
+func _clear_all_meshes(n: Node) -> void:
+	if n is MeshInstance3D:
+		(n as MeshInstance3D).mesh = null
+	for c in n.get_children():
+		_clear_all_meshes(c)

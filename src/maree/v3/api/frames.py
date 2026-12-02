@@ -102,6 +102,7 @@ def world_frame(world: WorldSpec, world_hash: str) -> dict[str, Any]:
         "levels": [
             {
                 "id": lv.id,
+                "name": lv.name,
                 "elevation": lv.elevation,
                 "height": lv.height,
                 "outline": [list(p) for p in lv.outline],
@@ -114,6 +115,16 @@ def world_frame(world: WorldSpec, world_hash: str) -> dict[str, Any]:
                         "kind": o.kind,
                     }
                     for o in lv.obstacles
+                ],
+                "portals": [
+                    {
+                        "id": p.id,
+                        "between": list(p.between),
+                        "segment": [list(pt) for pt in p.segment],
+                        "width": p.width,
+                        "state": p.state,
+                    }
+                    for p in lv.portals
                 ],
                 "exits": [
                     {"id": e.id, "segment": [list(p) for p in e.segment], "width": e.width}
@@ -134,6 +145,17 @@ def world_frame(world: WorldSpec, world_hash: str) -> dict[str, Any]:
                 ],
             }
             for lv in world.levels
+        ],
+        "vertical": [
+            {
+                "id": v.id,
+                "kind": v.kind,
+                "from": v.from_level,
+                "to": v.to_level,
+                "polygon": [list(pt) for pt in v.polygon],
+                "width": v.width,
+            }
+            for v in world.vertical
         ],
     }
 
@@ -182,12 +204,27 @@ def frame_for(env: EventEnvelope) -> dict[str, Any]:
         )
     elif t == "world.snapshot":
         frame.update(type="snapshot", tick=env.t_trait, agents=d.get("agents", {}))
-    elif t == "world.smoke":
-        frame.update(type="hazard", source="smoke", visible=d.get("visible", True))
+        if d.get("levels") is not None:
+            frame["levels"] = d["levels"]
+    elif t in ("world.smoke", "world.hazard"):
+        kind = str(d.get("kind") or ("smoke" if t == "world.smoke" else "hazard"))
+        source = "smoke" if t == "world.smoke" else kind
+        frame.update(
+            type="hazard",
+            source=source,
+            kind=kind,
+            visible=d.get("visible", True),
+        )
+        if d.get("id") is not None:
+            frame["id"] = d["id"]
         if d.get("origin") is not None:
             frame["origin"] = d["origin"]
         if d.get("radius") is not None:
             frame["radius"] = d["radius"]
+        if d.get("intensity") is not None:
+            frame["intensity"] = d["intensity"]
+        if d.get("hazards") is not None:
+            frame["hazards"] = d["hazards"]
     elif t == "world.announcement":
         frame.update(type="message", emitter="autorite", content=d.get("text"))
     elif t == "agent.evacuated":
