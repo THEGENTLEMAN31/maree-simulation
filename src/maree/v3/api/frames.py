@@ -35,9 +35,28 @@ def _base(env: EventEnvelope) -> dict[str, Any]:
     }
 
 
-def hello_frame(run_id: str, world: WorldSpec, world_hash: str, nd_agents: int = 0) -> dict[str, Any]:
+def hello_frame(
+    run_id: str,
+    world: WorldSpec,
+    world_hash: str,
+    nd_agents: int = 0,
+    level: str | None = None,
+    available_worlds: list[dict[str, Any]] | None = None,
+    policy: str | None = None,
+    can_switch_world: bool = False,
+    saved_sessions: list[dict[str, Any]] | None = None,
+    paused: bool = False,
+    speed: float = 1.0,
+    replay: bool = False,
+    can_playback: bool = False,
+) -> dict[str, Any]:
     """Première trame : identité du run et capacités du serveur."""
-    return {
+    capabilities = ["snapshot", "event", "agent_dossier", "inject"]
+    if can_switch_world or available_worlds is not None:
+        capabilities.append("switch_world")
+    if can_playback or can_switch_world or saved_sessions is not None:
+        capabilities.extend(["pause", "restart", "save_session", "replay_session"])
+    frame: dict[str, Any] = {
         "v": PROTOCOL_VERSION,
         "schema": EVENT_SCHEMA_ID,
         "type": "hello",
@@ -45,7 +64,30 @@ def hello_frame(run_id: str, world: WorldSpec, world_hash: str, nd_agents: int =
         "world": {"id": world.id, "hash": world_hash, "levels": [lv.id for lv in world.levels]},
         "protocol_version": PROTOCOL_VERSION,
         "agents": nd_agents,
-        "capabilities": ["snapshot", "event", "agent_dossier", "inject"],
+        "paused": bool(paused),
+        "speed": float(speed),
+        "replay": bool(replay),
+        "capabilities": capabilities,
+    }
+    if level is not None:
+        frame["level"] = level
+    if policy is not None:
+        frame["policy"] = policy
+    if available_worlds is not None:
+        frame["available_worlds"] = available_worlds
+    if saved_sessions is not None:
+        frame["saved_sessions"] = saved_sessions
+    return frame
+
+
+def playback_frame(paused: bool, speed: float) -> dict[str, Any]:
+    """Trame d'état de lecture (pause / vitesse)."""
+    return {
+        "v": PROTOCOL_VERSION,
+        "schema": EVENT_SCHEMA_ID,
+        "type": "playback",
+        "paused": bool(paused),
+        "speed": float(speed),
     }
 
 
@@ -60,6 +102,30 @@ def world_frame(world: WorldSpec, world_hash: str) -> dict[str, Any]:
         "levels": [
             {
                 "id": lv.id,
+                "name": lv.name,
+                "elevation": lv.elevation,
+                "height": lv.height,
+                "outline": [list(p) for p in lv.outline],
+                "holes": [[list(p) for p in h] for h in lv.holes],
+                "obstacles": [
+                    {
+                        "id": o.id,
+                        "polygon": [list(p) for p in o.polygon],
+                        "height": o.height,
+                        "kind": o.kind,
+                    }
+                    for o in lv.obstacles
+                ],
+                "portals": [
+                    {
+                        "id": p.id,
+                        "between": list(p.between),
+                        "segment": [list(pt) for pt in p.segment],
+                        "width": p.width,
+                        "state": p.state,
+                    }
+                    for p in lv.portals
+                ],
                 "exits": [
                     {"id": e.id, "segment": [list(p) for p in e.segment], "width": e.width}
                     for e in lv.exits
@@ -68,8 +134,28 @@ def world_frame(world: WorldSpec, world_hash: str) -> dict[str, Any]:
                     {"id": s.id, "kind": s.kind, "polygon": [list(p) for p in s.polygon]}
                     for s in lv.spaces
                 ],
+                "hazards": [
+                    {
+                        "id": h.id,
+                        "position": list(h.position),
+                        "kind": h.kind,
+                    }
+                    for h in world.hazards
+                    if h.level == lv.id
+                ],
             }
             for lv in world.levels
+        ],
+        "vertical": [
+            {
+                "id": v.id,
+                "kind": v.kind,
+                "from": v.from_level,
+                "to": v.to_level,
+                "polygon": [list(pt) for pt in v.polygon],
+                "width": v.width,
+            }
+            for v in world.vertical
         ],
     }
 
@@ -118,8 +204,27 @@ def frame_for(env: EventEnvelope) -> dict[str, Any]:
         )
     elif t == "world.snapshot":
         frame.update(type="snapshot", tick=env.t_trait, agents=d.get("agents", {}))
-    elif t == "world.smoke":
-        frame.update(type="hazard", source="smoke", visible=d.get("visible", True))
+        if d.get("levels") is not None:
+            frame["levels"] = d["levels"]
+    elif t in ("world.smoke", "world.hazard"):
+        kind = str(d.get("kind") or ("smoke" if t == "world.smoke" else "hazard"))
+        source = "smoke" if t == "world.smoke" else kind
+        frame.update(
+            type="hazard",
+            source=source,
+            kind=kind,
+            visible=d.get("visible", True),
+        )
+        if d.get("id") is not None:
+            frame["id"] = d["id"]
+        if d.get("origin") is not None:
+            frame["origin"] = d["origin"]
+        if d.get("radius") is not None:
+            frame["radius"] = d["radius"]
+        if d.get("intensity") is not None:
+            frame["intensity"] = d["intensity"]
+        if d.get("hazards") is not None:
+            frame["hazards"] = d["hazards"]
     elif t == "world.announcement":
         frame.update(type="message", emitter="autorite", content=d.get("text"))
     elif t == "agent.evacuated":
@@ -184,5 +289,6 @@ __all__ = [
     "error_frame",
     "frame_for",
     "hello_frame",
+    "playback_frame",
     "world_frame",
 ]

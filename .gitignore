@@ -13,6 +13,7 @@ build/
 
 # ---- Modèles (volumineux, hôte uniquement) ----
 models/
+!godot/project/assets/models/
 *.gguf
 
 # ---- Données de simulation ----

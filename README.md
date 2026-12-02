@@ -19,6 +19,30 @@ se déforme, et parfois piège la foule qui l'a adoptée.
 
 ---
 
+## Démarrage rapide — Observatoire 3D Godot (MARÉE v3)
+
+Exécutable sur n'importe quelle machine **sans GPU** (physique JuPedSim, politique `rules` par défaut, assets CC0-1.0 embarqués dans le dépôt) :
+
+```bash
+# 1. Installer les dépendances Python
+uv sync --all-extras
+
+# 2. Lancer le serveur WebSocket v3 (5 mondes modulaires, Pause/Restart/Vitesse/Save/Replay)
+uv run python scripts/v3_serve.py --world immeuble_aubel
+
+# 3. Dans un second terminal, ouvrir l'Observatoire 3D (Godot 4.3+)
+godot --path godot/project
+```
+
+- **Connexion automatique** à `ws://127.0.0.1:8766` (caméra orbite 360° façon Google Maps, *Follow-Cam* sur chaque agent, *Crisis Director* pour injecter fumée/annonces/fermetures d'issue en direct, changement de monde à chaud entre `immeuble_aubel`, `mall_aubel`, `museum_aubel`, `station_aubel` et `conference_aubel`).
+- **Optionnel — vrai LLM local ou cloud** : pointer `MAREE_LLM_URL` vers un serveur compatible OpenAI (ex. `llama-server` sur `127.0.0.1:8081`) :
+
+```bash
+MAREE_LLM_URL=http://127.0.0.1:8081/v1 V3_POLICY=llm uv run python scripts/v3_serve.py --world immeuble_aubel
+```
+
+---
+
 ## Ce que le projet démontre
 
 | Question | Réponse mesurée |
@@ -31,6 +55,27 @@ se déforme, et parfois piège la foule qui l'a adoptée.
 ---
 
 ## Démarrage
+
+### Frontend web
+
+L'observatoire web n'invente aucune donnée locale : il se connecte
+automatiquement à `ws://127.0.0.1:8765` dès que `maree serve` (rejeu d'un
+run enregistré) ou `maree live` (simulation en direct) tourne :
+
+```bash
+python3 -m http.server 4173 --directory web
+# ouvrir http://127.0.0.1:4173
+```
+
+Dans un second terminal, diffuser un run réel ou lancer le moteur en direct :
+
+```bash
+uv run maree serve --run-id demo_replay --speed 3
+# ou : uv run maree live --tick-ms 600
+```
+
+Le client Godot reste disponible comme client de référence du protocole,
+mais le frontend principal visible est désormais la page web dans `web/`.
 
 ### Sans GPU, sans Docker — le chemin le plus court
 
