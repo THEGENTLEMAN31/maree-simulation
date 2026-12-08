@@ -54,6 +54,8 @@ class JuPedSimCrowd:
     _tag_jps: dict[int, int] = field(default_factory=dict, init=False)
     _jps_tag: dict[int, int] = field(default_factory=dict, init=False)
     _evacuated: set[int] = field(default_factory=set, init=False)
+    _closed_exits: set[str] = field(default_factory=set, init=False)
+    _agent_target: dict[int, Target] = field(default_factory=dict, init=False)
     _centroid: tuple[float, float] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -167,20 +169,57 @@ class JuPedSimCrowd:
                 last = exc
         raise RuntimeError(f"impossible de placer l'agent près de {position} : {last}")
 
+    def _exit_midpoint(self, exit_id: str) -> Point:
+        (x1, y1), (x2, y2) = self.exits[exit_id]
+        return ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
+
+    def _barrier_point(self, exit_id: str) -> Point:
+        """Point d'arrêt 1,5 m à l'intérieur devant une issue fermée."""
+        (x1, y1), (x2, y2) = self.exits[exit_id]
+        dx, dy = x2 - x1, y2 - y1
+        length = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / length, dx / length
+        cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+        ox, oy = self._centroid
+        if (ox - cx) * nx + (oy - cy) * ny < 0:
+            nx, ny = -nx, -ny
+        return self._safe_position((cx + nx * 1.5, cy + ny * 1.5))
+
     # ---- CrowdPhysics -------------------------------------------------
     def spawn(self, tag: int, position: Point, desired_speed: float) -> None:
         journey, stage = self._stay_journey(position)
         jps_id = self._place(position, journey, stage, desired_speed)
         self._tag_jps[tag] = jps_id
         self._jps_tag[jps_id] = tag
+        self._agent_target[tag] = Target.stay()
+
+    def close_exit(self, exit_id: str) -> None:
+        """Ferme une issue : empêche tout franchissement et stoppe les agents qui la visent."""
+        if exit_id in self._closed_exits:
+            return
+        self._closed_exits.add(exit_id)
+        for tag, target in list(self._agent_target.items()):
+            if target.kind == "exit" and target.exit_id == exit_id:
+                self.set_intention(tag, target)
 
     def set_intention(self, tag: int, target: Target) -> None:
+        self._agent_target[tag] = target
         jps_id = self._tag_jps.get(tag)
         if jps_id is None or jps_id not in self._alive():
             return
         position = self._sim.agent(jps_id).position
         current = (float(position[0]), float(position[1]))
-        journey, stage = self._journey_for(target, current)
+        effective = target
+        if target.kind == "exit" and target.exit_id in self._closed_exits:
+            if target.exit_id in self.exits:
+                midpoint = self._exit_midpoint(target.exit_id)
+                if math.dist(current, midpoint) <= 2.5:
+                    effective = Target.stay()
+                else:
+                    effective = Target.at(self._barrier_point(target.exit_id))
+            else:
+                effective = Target.stay()
+        journey, stage = self._journey_for(effective, current)
         self._sim.switch_agent_journey(jps_id, journey, stage)
 
     def advance(self, steps: int = 1) -> None:

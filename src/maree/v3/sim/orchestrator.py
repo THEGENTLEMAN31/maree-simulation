@@ -11,10 +11,11 @@ cognition. C'est le support de l'évaluation de la pipeline avec un vrai LLM.
 
 from __future__ import annotations
 
+import contextlib
 import math
 import time
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -146,6 +147,7 @@ class Simulation:
         speaking: bool = True,
         prehistory: bool = False,
         speaking_mode: str | None = None,
+        level_physics: Mapping[str, CrowdPhysics] | None = None,
     ) -> None:
         self.seed = seed
         self._rng = np.random.default_rng(seed)
@@ -154,6 +156,9 @@ class Simulation:
         self.run_id = run_id
         self.mode = mode
         self.physics = physics
+        self.level_physics: dict[str, CrowdPhysics] = (
+            dict(level_physics) if level_physics else {}
+        )
         self.physics_steps_per_tick = physics_steps_per_tick
         #: quota ε (instrument de sensibilité) — 0 par défaut.
         self.epsilon = epsilon
@@ -195,8 +200,12 @@ class Simulation:
         self._last_exit_tick: int | None = None
         #: temps mural passé dans la physique (C4, mesuré, pas estimé).
         self.wall_physics_s: float = 0.0
+        #: suivi multi-étages : étage courant, sortie cible et transit escalier.
+        self._agent_level: dict[int, str] = {}
+        self._agent_exit_goal: dict[int, str] = {}
+        self._stair_transit: dict[int, tuple[str, Point, Point, int, float]] = {}
         self.scene = Scene()
-        self.scene.physics_active = physics is not None
+        self.scene.physics_active = (physics is not None) or bool(self.level_physics)
         self.log = RunLog()
 
     def build(self, world: WorldSpec) -> Simulation:
@@ -228,8 +237,12 @@ class Simulation:
         assert level in self.artifact.levels, f"étage inconnu : {level!r}"
         lvl = self.artifact.levels[level]
         space_ids = sorted(lvl.spawn_points)
-        #: positions déjà occupées, pour l'espacement minimal au placement.
-        placed = [(i.point[0], i.point[1]) for i in self.scene.instances.values()]
+        #: positions déjà occupées sur cet étage, pour l'espacement minimal.
+        placed = [
+            (i.point[0], i.point[1])
+            for aid, i in self.scene.instances.items()
+            if self._agent_level.get(aid.uid, level) == level
+        ]
         pending_kin: Agent | None = None
         pending_point: Point | None = None
         for i in range(count):
@@ -276,8 +289,10 @@ class Simulation:
                 else:
                     pending_kin, pending_point = agent, pt
             self.scene.add(agent, space_id, pt)
-            if self.physics is not None:
-                self.physics.spawn(agent.uid.uid, pt, desired_speed=agent.speed_max)
+            self._agent_level[agent.uid.uid] = level
+            crowd = self._crowd_for_level(level)
+            if crowd is not None:
+                crowd.spawn(agent.uid.uid, pt, desired_speed=agent.speed_max)
 
     def _free_point(
         self, walkable: Polygon, placed: list[Point]
@@ -358,20 +373,45 @@ class Simulation:
                 # les répète pas ne les éteint pas (sinon t20 « éteignait » la
                 # fumée de t10 et le monde mentait).
                 if ts.smoke:
-                    self.scene.smoke = True
-                    self._note_danger(tick)
+                    already_smoky = self.scene.smoke or any(
+                        p.get("kind") in ("smoke", "fire") for p in self._injections
+                    )
+                    if not already_smoky:
+                        self._note_danger(tick)
+                        smoke_data: dict[str, object] = {
+                            "visible": True,
+                            "kind": "smoke",
+                        }
+                        if ts.hazard_origin is not None:
+                            hazard = self.scene.add_hazard(
+                                kind="smoke",
+                                origin=ts.hazard_origin,
+                                radius=8.0,
+                                intensity=2.0,
+                                tick=tick,
+                            )
+                            smoke_data.update(
+                                id=hazard.id,
+                                origin=[hazard.origin[0], hazard.origin[1]],
+                                radius=hazard.radius,
+                                intensity=hazard.intensity,
+                                hazards=self.scene.hazards_payload(),
+                            )
+                        else:
+                            self.scene.smoke = True
+                            smoke_data["hazards"] = self.scene.hazards_payload()
+                        self._emit("world.smoke", tick, tick, smoke_data)
+                elif ts.hazard_origin is not None:
+                    self.scene.hazard_origin = ts.hazard_origin
                 if ts.announcement is not None:
                     self.scene.announcement = ts.announcement
                     self._note_danger(tick)
-                if ts.hazard_origin is not None:
-                    self.scene.hazard_origin = ts.hazard_origin
-                if ts.smoke:
-                    self._emit("world.smoke", tick, tick, {"visible": True})
                 if ts.announcement:
                     self._emit("world.announcement", tick, tick, {"text": ts.announcement})
                 for label in ts.closed_exits:
                     if label not in self.scene.closed_exits:
                         self.scene.closed_exits.add(label)
+                        self._close_exit_physics(label)
                         self._note_danger(tick)
                         self._emit("world.exit_closed", tick, tick, {"exit": label})
                 for agent_uid, msg in ts.messages:
@@ -383,6 +423,37 @@ class Simulation:
         """Met en file une injection du client (P4) — drainée **au tick suivant**."""
         self._injections.append(dict(payload))
 
+    @staticmethod
+    def _parse_point(raw: object) -> Point | None:
+        if (
+            isinstance(raw, (list, tuple))
+            and len(raw) == 2
+            and isinstance(raw[0], (int, float))
+            and not isinstance(raw[0], bool)
+            and isinstance(raw[1], (int, float))
+            and not isinstance(raw[1], bool)
+        ):
+            x, y = float(raw[0]), float(raw[1])
+            if math.isfinite(x) and math.isfinite(y):
+                return (x, y)
+        return None
+
+    @staticmethod
+    def _parse_clamped_float(
+        raw: object, default: float, lo: float, hi: float
+    ) -> float:
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+            val = float(raw)
+            if math.isfinite(val):
+                return max(lo, min(hi, val))
+        return default
+
+    def _default_hazard_point(self) -> Point:
+        if self.navgraph is not None and self.world is not None and self.world.levels:
+            minx, miny, maxx, maxy = self.navgraph.bounds(self.world.levels[0].id)
+            return ((minx + maxx) / 2.0, (miny + maxy) / 2.0)
+        return (0.0, 0.0)
+
     def _drain_injections(self, tick: int) -> None:
         """Applique les injections en **tête de tick** (perception unique).
 
@@ -393,22 +464,84 @@ class Simulation:
             payload = self._injections.pop(0)
             self._emit("control.injection", tick, tick, dict(payload))
             kind = payload.get("kind")
-            if kind == "smoke":
-                self.scene.smoke = True
+            if kind in ("smoke", "fire"):
+                norm_kind = "fire" if kind == "fire" else "smoke"
                 self._note_danger(tick)
-                origin = payload.get("origin")
-                if isinstance(origin, (list, tuple)) and len(origin) == 2:
-                    self.scene.hazard_origin = (float(origin[0]), float(origin[1]))
-                self._emit("world.smoke", tick, tick, {"visible": True})
+                raw_origin = payload.get("origin")
+                if raw_origin is None:
+                    raw_origin = payload.get("position")
+                pt = self._parse_point(raw_origin)
+                radius = self._parse_clamped_float(
+                    payload.get("radius"), 8.0, 2.0, 35.0
+                )
+                intensity = self._parse_clamped_float(
+                    payload.get("intensity"), 1.0, 0.2, 3.0
+                )
+                raw_level = payload.get("level")
+                hazard_level = (
+                    str(raw_level)
+                    if isinstance(raw_level, str) and raw_level
+                    else self._default_hazard_level()
+                )
+                event_type = "world.smoke" if norm_kind == "smoke" else "world.hazard"
+                if pt is None and norm_kind == "fire":
+                    pt = self._default_hazard_point()
+                if pt is not None:
+                    hazard = self.scene.add_hazard(
+                        kind=norm_kind,
+                        origin=pt,
+                        radius=radius,
+                        intensity=intensity,
+                        tick=tick,
+                        level=hazard_level,
+                    )
+                    hazard_data: dict[str, object] = {
+                        "visible": True,
+                        "id": hazard.id,
+                        "kind": hazard.kind,
+                        "origin": [hazard.origin[0], hazard.origin[1]],
+                        "radius": hazard.radius,
+                        "intensity": hazard.intensity,
+                        "level": hazard.level,
+                        "hazards": self.scene.hazards_payload(),
+                    }
+                    self._emit(event_type, tick, tick, hazard_data)
+                else:
+                    self.scene.smoke = True
+                    self._emit(
+                        "world.smoke",
+                        tick,
+                        tick,
+                        {
+                            "visible": True,
+                            "kind": "smoke",
+                            "radius": radius,
+                            "intensity": intensity,
+                            "hazards": self.scene.hazards_payload(),
+                        },
+                    )
+            elif kind == "clear_hazards":
+                self.scene.clear_hazards()
+                self._emit(
+                    "world.hazard",
+                    tick,
+                    tick,
+                    {
+                        "visible": False,
+                        "kind": "clear_hazards",
+                        "hazards": [],
+                    },
+                )
             elif kind == "announcement":
                 text = str(payload.get("text", ""))
                 self.scene.announcement = text
                 self._note_danger(tick)
                 self._emit("world.announcement", tick, tick, {"text": text})
-            elif kind == "close_exit":
+            elif kind in ("close_exit", "exit_closed"):
                 label = str(payload.get("exit", ""))
                 if label and label not in self.scene.closed_exits:
                     self.scene.closed_exits.add(label)
+                    self._close_exit_physics(label)
                     self._note_danger(tick)
                     self._emit("world.exit_closed", tick, tick, {"exit": label})
             elif kind == "message":
@@ -426,12 +559,12 @@ class Simulation:
         self.scene.tick = tick
         # 0) injections client (P4) : drainées en tête de tick, journalisées avant l'effet
         self._drain_injections(tick)
+        # 0a) croissance douce des foyers actifs selon leur intensité
+        self.scene.step_hazards(tick)
         # 0bis) le corps d'abord : positions et intentions figées, perçues par
         #      tous au même instant (C2 — perception figée). Sans physique, on
         #      fige quand même les intentions (les points de spawn ne bougent pas).
-        self.scene.update_positions(
-            self.physics.positions() if self.physics is not None else {}
-        )
+        self.scene.update_positions(self._all_positions())
 
         # 1) en async : appliquer les décisions arrivées à échéance (perception figée)
         if self.mode is ExecutionMode.ASYNC:
@@ -480,7 +613,9 @@ class Simulation:
             self._emit_messages(tick)
 
         # 3) le corps bouge : la physique avance et l'on diffuse l'état
-        if self.physics is not None:
+        if self.level_physics:
+            self._step_multilevel_physics(tick)
+        elif self.physics is not None:
             t_phys = time.perf_counter()
             self.physics.advance(self.physics_steps_per_tick)
             self.wall_physics_s += time.perf_counter() - t_phys
@@ -492,6 +627,7 @@ class Simulation:
             positions = self.physics.positions()
             self._emit("world.snapshot", tick, tick, {
                 "agents": {str(tag): [round(x, 2), round(y, 2)] for tag, (x, y) in positions.items()},
+                "levels": self.scene.agent_levels(self._evacuated),
             })
 
         # 4) indicateurs calculés PENDANT le run, pas après (B2/A4)
@@ -583,15 +719,240 @@ class Simulation:
             return []
         return [exit_spec.id for level in self.world.levels for exit_spec in level.exits]
 
+    def _crowd_for_level(self, level_id: str) -> CrowdPhysics | None:
+        if self.level_physics:
+            return self.level_physics.get(level_id)
+        return self.physics
+
+    def _default_hazard_level(self) -> str:
+        if self.world is not None and self.world.levels:
+            return self.world.levels[0].id
+        return "L0"
+
+    def _close_exit_physics(self, label: str) -> None:
+        if self.level_physics:
+            for crowd in self.level_physics.values():
+                crowd.close_exit(label)
+        elif self.physics is not None:
+            self.physics.close_exit(label)
+
+    def _all_positions(self) -> dict[int, Point]:
+        if self.level_physics:
+            out: dict[int, Point] = {}
+            for crowd in self.level_physics.values():
+                out.update(crowd.positions())
+            for uid, (_, stair_center, _, _, _) in self._stair_transit.items():
+                out[uid] = stair_center
+            return out
+        if self.physics is not None:
+            return self.physics.positions()
+        return {}
+
+    def _exit_level_map(self) -> dict[str, str]:
+        if self.world is None:
+            return {}
+        return {
+            e.id: lv.id for lv in self.world.levels for e in lv.exits
+        }
+
+    def _landing_near(self, level_id: str, stair_poly: tuple[Point, ...]) -> Point:
+        """Point marchable sûr au débouché d'une cage d'escalier sur ``level_id``."""
+        xs = [p[0] for p in stair_poly]
+        ys = [p[1] for p in stair_poly]
+        minx, maxx = min(xs), max(xs)
+        miny, maxy = min(ys), max(ys)
+        cx, cy = (minx + maxx) / 2.0, (miny + maxy) / 2.0
+        candidates: list[Point] = [
+            (cx, maxy + 1.5),
+            (cx, miny - 1.5),
+            (maxx + 1.5, cy),
+            (minx - 1.5, cy),
+            (cx, cy),
+            (cx, maxy + 2.5),
+            (cx, miny - 2.5),
+        ]
+        if self.artifact is not None and level_id in self.artifact.levels:
+            inner = self.artifact.levels[level_id].walkable.buffer(-0.45)
+            for pt in candidates:
+                if inner.contains(ShapelyPoint(pt[0], pt[1])):
+                    return pt
+            c = inner.centroid
+            return (float(c.x), float(c.y))
+        return (cx, cy)
+
+    def _next_level_toward(
+        self, from_level: str, target_level: str
+    ) -> tuple[str, Point, Point, Point] | None:
+        """Retourne ``(next_level, from_landing, stair_center, dest_landing)``."""
+        if self.world is None or from_level == target_level:
+            return None
+        adj: dict[str, list[tuple[str, tuple[Point, ...]]]] = {}
+        for v in self.world.vertical:
+            adj.setdefault(v.from_level, []).append((v.to_level, v.polygon))
+            adj.setdefault(v.to_level, []).append((v.from_level, v.polygon))
+        queue: list[tuple[str, list[tuple[str, tuple[Point, ...]]]]] = [(from_level, [])]
+        visited = {from_level}
+        while queue:
+            cur, path = queue.pop(0)
+            if cur == target_level and path:
+                next_lvl, poly = path[0]
+                cx = sum(p[0] for p in poly) / len(poly)
+                cy = sum(p[1] for p in poly) / len(poly)
+                return (
+                    next_lvl,
+                    self._landing_near(from_level, poly),
+                    (cx, cy),
+                    self._landing_near(next_lvl, poly),
+                )
+            for nxt, poly in adj.get(cur, ()):
+                if nxt not in visited:
+                    visited.add(nxt)
+                    queue.append((nxt, [*path, (nxt, poly)]))
+        return None
+
+    @staticmethod
+    def _remove_from_crowd(crowd: CrowdPhysics, tag: int) -> None:
+        """Retire proprement un agent d'un étage avant son transit escalier."""
+        tag_jps = getattr(crowd, "_tag_jps", None)
+        jps_tag = getattr(crowd, "_jps_tag", None)
+        agent_target = getattr(crowd, "_agent_target", None)
+        sim_obj = getattr(crowd, "_sim", None)
+        if isinstance(tag_jps, dict) and tag in tag_jps:
+            jps_id = tag_jps.pop(tag)
+            if isinstance(jps_tag, dict):
+                jps_tag.pop(jps_id, None)
+            if isinstance(agent_target, dict):
+                agent_target.pop(tag, None)
+            if sim_obj is not None and hasattr(sim_obj, "mark_agent_for_removal"):
+                with contextlib.suppress(Exception):
+                    sim_obj.mark_agent_for_removal(jps_id)
+
+    def _step_multilevel_physics(self, tick: int) -> None:
+        """Fait avancer JuPedSim sur chaque étage et gère la descente par escalier."""
+        t_phys = time.perf_counter()
+        for crowd in self.level_physics.values():
+            crowd.advance(self.physics_steps_per_tick)
+        self.wall_physics_s += time.perf_counter() - t_phys
+
+        # 1) agents évacués physiquement par une issue
+        new_evac: set[int] = set()
+        for crowd in self.level_physics.values():
+            new_evac |= crowd.evacuated() - self._evacuated
+        self._evacuated |= new_evac
+        for tag in sorted(new_evac):
+            self._stair_transit.pop(tag, None)
+            self._agent_exit_goal.pop(tag, None)
+            self._last_exit_tick = tick
+            self._emit("agent.evacuated", tick, tick, {"agent": f"A{tag:02d}"})
+
+        # 2) déclenchement du transit escalier dès qu'un agent atteint le palier
+        exit_levels = self._exit_level_map()
+        transit_ticks = max(2, round(2.4 / max(0.2, self.tick_seconds)))
+        for uid, goal_exit in list(self._agent_exit_goal.items()):
+            if uid in self._evacuated or uid in self._stair_transit:
+                continue
+            cur_lvl = self._agent_level.get(uid)
+            target_lvl = exit_levels.get(goal_exit)
+            if cur_lvl is None or target_lvl is None or cur_lvl == target_lvl:
+                continue
+            step = self._next_level_toward(cur_lvl, target_lvl)
+            if step is None:
+                continue
+            next_lvl, from_landing, stair_center, dest_landing = step
+            cur_crowd = self.level_physics.get(cur_lvl)
+            if cur_crowd is None:
+                continue
+            pos = cur_crowd.positions().get(uid)
+            if pos is None:
+                continue
+            if math.dist(pos, from_landing) <= 2.8:
+                inst = self.scene.instances.get(AgentId(uid))
+                speed = inst.agent.speed_max if inst is not None else 1.2
+                self._remove_from_crowd(cur_crowd, uid)
+                self._stair_transit[uid] = (
+                    next_lvl,
+                    stair_center,
+                    dest_landing,
+                    tick + transit_ticks,
+                    speed,
+                )
+
+        # 3) arrivée sur l'étage inférieur après le temps de descente
+        for uid, (dest_lvl, _, dest_landing, arrive_tick, speed) in list(
+            self._stair_transit.items()
+        ):
+            if tick < arrive_tick:
+                continue
+            self._stair_transit.pop(uid, None)
+            dest_crowd = self.level_physics.get(dest_lvl)
+            if dest_crowd is None:
+                continue
+            dest_crowd.spawn(uid, dest_landing, desired_speed=speed)
+            self._agent_level[uid] = dest_lvl
+            inst = self.scene.instances.get(AgentId(uid))
+            if inst is not None:
+                inst.point = dest_landing
+                if self.navgraph is not None:
+                    sp = self.navgraph.space_at(dest_landing, dest_lvl)
+                    if sp is not None:
+                        inst.space_id = sp
+                saved_goal = self._agent_exit_goal.get(uid)
+                if saved_goal is not None:
+                    self._direct_agent_to_exit(uid, saved_goal, dest_lvl)
+
+        # 4) snapshot global multi-étages (agents + levels par agent)
+        positions = self._all_positions()
+        levels_out: dict[str, str] = {}
+        for tag in positions:
+            if tag in self._stair_transit:
+                levels_out[str(tag)] = self._stair_transit[tag][0]
+            else:
+                levels_out[str(tag)] = self._agent_level.get(
+                    tag, self._default_hazard_level()
+                )
+        self._emit("world.snapshot", tick, tick, {
+            "agents": {
+                str(tag): [round(x, 2), round(y, 2)] for tag, (x, y) in positions.items()
+            },
+            "levels": levels_out,
+        })
+
+    def _direct_agent_to_exit(self, uid: int, exit_id: str, cur_level: str) -> None:
+        crowd = self.level_physics.get(cur_level)
+        if crowd is None:
+            return
+        target_lvl = self._exit_level_map().get(exit_id)
+        if target_lvl is not None and target_lvl != cur_level:
+            step = self._next_level_toward(cur_level, target_lvl)
+            if step is not None:
+                crowd.set_intention(uid, Target.at(step[1]))
+                return
+        crowd.set_intention(uid, Target.exit(exit_id))
+
     def _apply_intention(self, agent: Agent, decision: Decision) -> None:
         """Traduit une décision en intention physique.
 
         Règle (2026-11-17) : **aucune** action ne déplace l'agent ailleurs que
         là où il est, sauf ``EVACUER`` (vers une sortie) et ``CHERCHER`` /
-        ``CHERCHER_PROCHE`` (vers un point). Les autres tiennent la position :
-        elles n'avaient aucun sens physique (``SUIVRE``, ``AIDER``,
-        ``REVIRER``) et seront câblées avec la perception (C2).
+        ``CHERCHER_PROCHE`` (vers un point). En mode multi-étages, ``EVACUER``
+        vers une issue d'un autre étage route d'abord vers la cage d'escalier.
         """
+        if self.level_physics:
+            uid = agent.uid.uid
+            if decision.action is Action.EVACUER and decision.target:
+                self._agent_exit_goal[uid] = decision.target
+                if uid in self._stair_transit:
+                    return
+                cur_level = self._agent_level.get(uid, self._default_hazard_level())
+                self._direct_agent_to_exit(uid, decision.target, cur_level)
+                return
+            if uid in self._stair_transit:
+                return
+            cur_level = self._agent_level.get(uid, self._default_hazard_level())
+            crowd = self.level_physics.get(cur_level)
+            if crowd is not None:
+                crowd.set_intention(uid, self._target_for(agent, decision))
+            return
         if self.physics is None:
             return
         self.physics.set_intention(agent.uid.uid, self._target_for(agent, decision))
@@ -616,9 +977,8 @@ class Simulation:
         dans la zone où l'on est, et l'adaptateur ramène le point dans le
         domaine marchable (``_safe_position``).
         """
-        if self.physics is None:
-            return None
-        position = self.physics.positions().get(agent.uid.uid)
+        positions = self._all_positions()
+        position = positions.get(agent.uid.uid)
         if position is None:
             return None
         angle = (agent.uid.uid * 2.399963) % (2.0 * math.pi)
@@ -629,11 +989,12 @@ class Simulation:
 
     def _position_of(self, name: str) -> Point | None:
         """Position courante de l'agent ``name`` (s'il est encore dans le monde)."""
-        if self.physics is None:
+        positions = self._all_positions()
+        if not positions:
             return None
         for agent_id, instance in self.scene.instances.items():
             if instance.agent.name == name:
-                return self.physics.positions().get(agent_id.uid)
+                return positions.get(agent_id.uid)
         return None
 
     def _record(self, agent: Agent, decision: Decision, t_prod: int, t_trait: int) -> None:
