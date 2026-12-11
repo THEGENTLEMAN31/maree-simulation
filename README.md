@@ -1,3 +1,54 @@
+## Rendu final — Vidéo de démonstration & Lancement rapide
+
+- **Vidéo du scénario complet (Godot 4.4, 1080p, 3–5 min)** : _[Lien public à insérer avant la pose du tag `rendu-final` — dossier Drive du projet](https://drive.google.com/drive/folders/1hbE1r_D-cOvixFiltBom2bgcu5QrlYls)_
+- **Tag évalué** : `rendu-final` (à poser sur `main` après fusion de la PR et ajout du lien vidéo final).
+
+### Prérequis et lancement sur une autre machine
+
+- **Prérequis** : Python 3.11+, [`uv`](https://docs.astral.sh/uv/), Godot 4.3 / 4.4 (pour l'observatoire 3D). Optionnel pour les runs LLM locaux : Docker + `llama-server` compatible OpenAI.
+- **Installation** :
+
+```bash
+uv sync --all-extras
+```
+
+- **Lancement de la simulation 3D (Observatoire Godot + serveur WebSocket v3)** :
+
+```bash
+# Terminal 1 — serveur de simulation (choix du monde, du nombre d'agents et de la politique/modèle)
+uv run python scripts/v3_serve.py --world immeuble_aubel --agents 60 --policy rules --tick-ms 250
+
+# Terminal 2 — client 3D Godot (connexion automatique à ws://127.0.0.1:8766)
+godot --path godot/project
+```
+
+- **Choix des paramètres (nombre d'agents, mode synchrone/asynchrone, modèles)** :
+  - **Nombre d'agents** : `--agents 60` (v3, ex. `8`, `20`, `60`) ou `population=demo20` / `population=demo60` / `population=rules_only` en CLI Hydra (`uv run maree run population=demo60`).
+  - **Mode d'exécution (`sync` ou `async`)** : `uv run maree run run.mode=sync` (défaut, décision et physique synchronisées pas à pas) ou `uv run maree run run.mode=async` (voir `configs/run/demo.yaml`).
+  - **Modèles / politiques** :
+    - Sans GPU / sans LLM : `--policy rules` (v3) ou `population=rules_only` (v2).
+    - Avec LLM local (`gemma4-e2b`, `qwen3-0-6b`) ou classifieur (`kev-4b`) : pointer `MAREE_LLM_URL` vers un serveur compatible OpenAI puis choisir `--policy hybrid`, `--policy llm` ou `--policy classifier` (ex. `MAREE_LLM_URL=http://127.0.0.1:8081/v1 uv run python scripts/v3_serve.py --world immeuble_aubel --agents 60 --policy hybrid`).
+- **Rejeu d'un run enregistré sans appel LLM** :
+
+```bash
+uv run maree replay --run-id demo_replay    # ou : make replay-demo (lit runs/demo_replay/events.jsonl)
+# Runs v3 également versionnés sans LLM : runs/v3/demo_replay_v3.jsonl, runs/v3/mall_l0_s1.jsonl, runs/v3/mall_l1_s1.jsonl
+```
+
+### Index des 7 livrables du dépôt (`rendu-final`)
+
+| Exigence | Emplacement dans le dépôt |
+|---|---|
+| 1. README exécutable sur une autre machine | `README.md` (section ci-dessus) |
+| 2. Schéma d'architecture (composants, flux, stockage) | `docs/schemas.md`, `docs/v3/architecture.md`, `docs/stockage.md` |
+| 3. Justification des choix techniques & mesures | `docs/architecture-v2.md`, `docs/v3/decisions.md`, `docs/v3/resultats-campagnes.md` |
+| 4. Contrat d'événements (topics & schémas) | `docs/schemas.md` (§6 / §6 bis), `docs/protocol-ui.md`, `docs/v3/donnees-et-api.md` |
+| 5. Corpus fictif du monde | `world_corpus/` (215 documents sur 5 répertoires) |
+| 6. Runs enregistrés rejouables sans LLM | `runs/demo_replay/events.jsonl`, `runs/v3/demo_replay_v3.jsonl`, `runs/v3/mall_l0_s1.jsonl` |
+| 7. Rapport technique | `docs/resultats/rapport-hybride.md`, `docs/v3/rapport-v3.md` |
+
+---
+
 > **État au 2026-11-24 — ce dépôt contient deux projets.**
 > La **v3** est l'état courant : monde généré, perception, calendrier par
 > faits du monde, cinq bras de décision, mesures rejouables.
