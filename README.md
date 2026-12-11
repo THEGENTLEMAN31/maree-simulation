@@ -1,6 +1,6 @@
 ## Rendu final — Vidéo de démonstration & Lancement rapide
 
-- **Vidéo du scénario complet (Godot 4.4, 1080p, 3–5 min)** : _[Lien public à insérer avant la pose du tag `rendu-final` — dossier Drive du projet](https://drive.google.com/drive/folders/1hbE1r_D-cOvixFiltBom2bgcu5QrlYls)_
+- **Vidéo du scénario complet (Godot 4.3, 1080p, 30 FPS, 4 min 23 s — run live, voix off FR)** : [Regarder la vidéo sur Google Drive (accès public sans compte)](https://drive.google.com/file/d/14c68SIG1-wIgO3qGL2yMJ8l4ir2u8izg/view?usp=drivesdk)
 - **Tag évalué** : `rendu-final` (à poser sur `main` après fusion de la PR et ajout du lien vidéo final).
 
 ### Prérequis et lancement sur une autre machine
