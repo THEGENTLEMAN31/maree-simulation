@@ -1,0 +1,101 @@
+{
+	"any_tier_pass": false,
+	"api": "OpenGL (Compatibility)",
+	"building": "mall_aubel",
+	"mesure": "p99 frame time <= 33,3 ms (FPS 1% low >= 30)",
+	"nominal": false,
+	"nominal_pass": false,
+	"renderer": "OpenGL Compatibility (defaut projet)",
+	"resolution": [
+		1440,
+		900
+	],
+	"resolution_cible": [
+		1440,
+		900
+	],
+	"seuil_fps_1pct_low": 30,
+	"tiers": {
+		"bas": {
+			"etage_coupe": true,
+			"fps_1pct_low": 29.4117647058824,
+			"fps_moyen": 39.9680255795364,
+			"frame_time_ms": {
+				"max": 35.0,
+				"mean": 25.02,
+				"min": 16.0,
+				"p50": 25.0,
+				"p95": 34.0,
+				"p99": 34.0
+			},
+			"frames": 300,
+			"fumee_radius_m": 3.0,
+			"label": "Bas",
+			"p99_ms": 34.0,
+			"particle_density": 0.25,
+			"passe": false,
+			"realtime_lights": 1,
+			"resolution": [
+				1440,
+				900
+			],
+			"seuil_30fps": false,
+			"shadows": false,
+			"tier": "bas"
+		},
+		"equilibre": {
+			"etage_coupe": false,
+			"fps_1pct_low": 29.4117647058824,
+			"fps_moyen": 36.9367150948042,
+			"frame_time_ms": {
+				"max": 46.0,
+				"mean": 27.0733333333333,
+				"min": 17.0,
+				"p50": 25.0,
+				"p95": 34.0,
+				"p99": 34.0
+			},
+			"frames": 300,
+			"fumee_radius_m": 5.0,
+			"label": "Equilibre",
+			"p99_ms": 34.0,
+			"particle_density": 0.5,
+			"passe": false,
+			"realtime_lights": 1,
+			"resolution": [
+				1440,
+				900
+			],
+			"seuil_30fps": false,
+			"shadows": false,
+			"tier": "equilibre"
+		},
+		"nominal": {
+			"etage_coupe": false,
+			"fps_1pct_low": 19.6078431372549,
+			"fps_moyen": 20.9365622164841,
+			"frame_time_ms": {
+				"max": 63.0,
+				"mean": 47.7633333333333,
+				"min": 41.0,
+				"p50": 50.0,
+				"p95": 50.0,
+				"p99": 51.0
+			},
+			"frames": 300,
+			"fumee_radius_m": 7.0,
+			"label": "Nominal",
+			"p99_ms": 51.0,
+			"particle_density": 1.0,
+			"passe": false,
+			"realtime_lights": 3,
+			"resolution": [
+				1440,
+				900
+			],
+			"seuil_30fps": false,
+			"shadows": true,
+			"tier": "nominal"
+		}
+	}
+}
