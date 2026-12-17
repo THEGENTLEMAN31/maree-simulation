@@ -206,6 +206,8 @@ def frame_for(env: EventEnvelope) -> dict[str, Any]:
         frame.update(type="snapshot", tick=env.t_trait, agents=d.get("agents", {}))
         if d.get("levels") is not None:
             frame["levels"] = d["levels"]
+        if d.get("cells") is not None:
+            frame["cells"] = d["cells"]
     elif t in ("world.smoke", "world.hazard"):
         kind = str(d.get("kind") or ("smoke" if t == "world.smoke" else "hazard"))
         source = "smoke" if t == "world.smoke" else kind
