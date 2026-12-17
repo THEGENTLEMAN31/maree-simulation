@@ -23,6 +23,7 @@ signal session_saved(meta: Dictionary, sessions: Array)
 signal run_reset_requested()
 signal demo_launch_requested(world_id: String, level: String)
 signal toast_requested(msg: String, duration_s: float)
+signal trace_received(trace: Dictionary)
 
 const WorldStore = preload("res://scripts/v3/protocol_world_store.gd")
 const DEFAULT_WS_URL: String = "ws://127.0.0.1:8766"
@@ -65,6 +66,7 @@ var llm_live_count: int = 0
 var llm_fallback_count: int = 0
 var local_worlds: Dictionary = {}
 var world_bounds: Rect2 = Rect2(0, 0, 50, 34)
+var _trace: Dictionary = {}
 
 
 static func aid_of(raw: String) -> String:
@@ -181,6 +183,8 @@ func handle_frame(text: String) -> void:
 			status = "terminé"
 		"injection":
 			add_note("injecté : %s" % WorldStore.str_of(m, "kind", "?"))
+		"trace":
+			_handle_trace(m)
 		"playback":
 			_handle_playback(m)
 		"session_saved":
@@ -469,3 +473,8 @@ func _handle_sessions_list(m: Dictionary) -> void:
 	elif typeof(m.get("saved_sessions")) == TYPE_ARRAY:
 		saved_sessions = m["saved_sessions"]
 	sessions_updated.emit(saved_sessions)
+
+
+func _handle_trace(m: Dictionary) -> void:
+	_trace = m.duplicate() if typeof(m) == TYPE_DICTIONARY else {}
+	trace_received.emit(_trace)

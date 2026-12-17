@@ -21,6 +21,7 @@ signal placement_mode_changed(active: bool, kind: String, radius: float, intensi
 signal clear_hazards_requested()
 signal belief_rings_toggled(show_all: bool)
 signal lobby_opened()
+signal trace_requested(indicator: String)
 
 const S = preload("res://scripts/v3/hud_styles.gd")
 const LobbyScript = preload("res://scripts/v3/hud_lobby.gd")
@@ -50,8 +51,15 @@ var speed_btns: Dictionary = {}
 var dock_tick_lbl: Label
 
 var _pills_box: HBoxContainer
+var _fps_lbl: Label
 var _dossier_dirty: bool = true
 var _dossier_t: float = 0.0
+
+# Clé HUD (ex. I3) → clé d'indicateur transmise à la commande `trace`.
+const INDICATOR_OF_KPI: Dictionary = {
+	"I1": "I1_consensus", "I2": "I2_entropy", "I3": "I3_evacuated",
+	"I5": "I5_max_density", "I6": "I6_belief_gap", "I7": "I7_delay_seconds",
+}
 
 
 func build(parent: Node, local_world_count: int) -> void:
@@ -166,6 +174,16 @@ func apply_live_state(is_live: bool, can_switch: bool) -> void:
 func show_toast(msg: String, duration_s: float = 4.0) -> void:
 	if panels != null:
 		panels.show_toast(msg, duration_s)
+
+
+func set_fps_text(text: String) -> void:
+	if _fps_lbl != null:
+		_fps_lbl.text = text
+
+
+func show_trace(trace: Dictionary) -> void:
+	if panels != null:
+		panels.show_trace(trace)
 
 
 func is_placement_active() -> bool:
@@ -357,6 +375,9 @@ func _build_top_bar(root: Control, local_world_count: int) -> void:
 	help_btn = S.button("? Aide", true)
 	help_btn.pressed.connect(func() -> void: toggle_help())
 	row.add_child(help_btn)
+	_fps_lbl = S.label("FPS —", 11, S.DIM)
+	_fps_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_fps_lbl)
 
 
 func _build_kpi_bar(root: Control) -> void:
@@ -387,6 +408,12 @@ func _build_kpi_bar(root: Control) -> void:
 		cell.add_child(kl)
 		var v: Label = S.label("—", 13, S.INK)
 		v.tooltip_text = def[2]
+		v.mouse_filter = Control.MOUSE_FILTER_STOP
+		v.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				var key: String = INDICATOR_OF_KPI.get(def[0], def[0])
+				trace_requested.emit(key)
+		)
 		cell.add_child(v)
 		kpi_vals[def[0]] = v
 		krow.add_child(cell)

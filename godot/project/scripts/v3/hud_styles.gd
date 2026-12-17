@@ -18,6 +18,20 @@ const BELIEF_COLORS: Dictionary = {
 	"D": Color("#34d399"), "E": Color("#a78bfa"),
 }
 
+# Police d'interface nette à la résolution de la fenêtre (1440×900). Inter est
+# chargée en tant que police dynamique (pas de mise à l'échelle d'une bitmap
+# fonte → pas de flou). La ressource FontFile est mise en cache par `load()`.
+static func sharp_font(_size: int) -> Font:
+	var file: FontFile = FontFile.new()
+	if file.load_dynamic_font("res://fonts/InterVariable.ttf") != OK:
+		return ThemeDB.fallback_font
+	var fv: FontVariation = FontVariation.new()
+	fv.base_font = file
+	fv.variation_opentype = {
+		TextServerManager.get_primary_interface().name_to_tag("wght"): 450,
+	}
+	return fv
+
 const WORLD_META: Dictionary = {
 	"immeuble_aubel": {
 		"title": "Immeuble Aubel · R+3 Bureaux & Logements",
@@ -109,6 +123,7 @@ static func panel(brackets: bool = true) -> PanelContainer:
 static func label(text: String, font_size: int = 13, color: Color = INK) -> Label:
 	var l: Label = Label.new()
 	l.text = text
+	l.add_theme_font_override("font", sharp_font(font_size))
 	l.add_theme_font_size_override("font_size", font_size)
 	l.add_theme_color_override("font_color", color)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -120,6 +135,7 @@ static func button(text: String, toggle: bool = false) -> Button:
 	b.text = text
 	b.toggle_mode = toggle
 	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", sharp_font(12))
 	b.add_theme_font_size_override("font_size", 12)
 	b.add_theme_stylebox_override("normal", style(Color(0.09, 0.13, 0.2, 0.9), SLATE, 7.0))
 	b.add_theme_stylebox_override("hover", style(Color(0.12, 0.18, 0.28, 0.95), CYAN, 7.0))
@@ -136,6 +152,7 @@ static func dropdown(width: float) -> OptionButton:
 	var o: OptionButton = OptionButton.new()
 	o.focus_mode = Control.FOCUS_NONE
 	o.custom_minimum_size = Vector2(width, 0.0)
+	o.add_theme_font_override("font", sharp_font(12))
 	o.add_theme_font_size_override("font_size", 12)
 	o.add_theme_stylebox_override("normal", style(Color(0.09, 0.13, 0.2, 0.9), SLATE, 7.0))
 	o.add_theme_stylebox_override("hover", style(Color(0.12, 0.18, 0.28, 0.95), CYAN, 7.0))
