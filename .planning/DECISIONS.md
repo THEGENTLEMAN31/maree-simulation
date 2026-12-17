@@ -49,3 +49,16 @@ rendu/capture/benchmark (`POST /models/unload`), rechargé pour le code et la
 vision. Nemotron est distant (pas de GPU). Un worktree/branche par worker ;
 le pilote (DeepSeek) écrit specs/état, relit, teste, merge et pousse.
 `llama-stack.service`, `presets.ini` et Pi ne sont jamais modifiés.
+
+### ADR-008 — Rendu Godot 3 bâtiments (T08) : le démo construit le monde complet
+Le mode démo (`MAREE_DEMO=1`) passait le résumé du magasin local
+(`wdata`, `levels` = liste d'IDs sans géométrie) à `build_world`, ce qui
+rendait une scène 3D vide (aucun niveau, mur, sol ni issue construit, 0
+agent). Il reçoit désormais le monde complet (`wdata["data"]`) : niveaux,
+sols/murs PBR, trémies, escaliers, portails, issues avec pictogrammes,
+mobilier par lieu, éclairage et brouillard sont bien construits, et les 60
+agents du démo sont placés et rendus. `world_3d.gd` expose `_snap`
+(synchronisé depuis `_proto.snap`) pour que les outils de capture lisent
+l'état de la scène, et implémente `request_switch_world` appelé par
+`tools/capture_scene.gd`. Gates : parse GDScript OK, test_client.gd 161/0,
+capture 1440×900 d'un bâtiment peuplé > 5 Ko.
