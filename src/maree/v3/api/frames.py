@@ -49,8 +49,14 @@ def hello_frame(
     speed: float = 1.0,
     replay: bool = False,
     can_playback: bool = False,
+    tick_seconds: float = 0.6,
 ) -> dict[str, Any]:
-    """Première trame : identité du run et capacités du serveur."""
+    """Première trame : identité du run et capacités du serveur.
+
+    ``tick_seconds`` expose la durée réelle d'un tick de simulation
+    (``sim.tick_seconds``), jamais une constante inventée, afin que le front
+    puisse synchroniser son horloge d'affichage sur le monde simulé.
+    """
     capabilities = ["snapshot", "event", "agent_dossier", "inject"]
     if can_switch_world or available_worlds is not None:
         capabilities.append("switch_world")
@@ -64,6 +70,7 @@ def hello_frame(
         "world": {"id": world.id, "hash": world_hash, "levels": [lv.id for lv in world.levels]},
         "protocol_version": PROTOCOL_VERSION,
         "agents": nd_agents,
+        "tick_seconds": float(tick_seconds),
         "paused": bool(paused),
         "speed": float(speed),
         "replay": bool(replay),

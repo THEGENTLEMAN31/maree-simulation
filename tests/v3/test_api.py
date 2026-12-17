@@ -46,6 +46,24 @@ def test_hello_et_world_portent_lidentite_du_run() -> None:
     assert w["type"] == "world" and w["levels"][0]["exits"]
 
 
+def test_hello_expose_tick_seconds_reel() -> None:
+    world = sample_worldspec()
+    h = hello_frame("p4", world, world_hash(world), nd_agents=2, tick_seconds=2.0)
+    assert h["tick_seconds"] == 2.0
+    # la valeur par défaut de la fonction n'est pas celle du run : c'est le
+    # serveur qui transmet la vraie sim.tick_seconds (ici 10.0 par défaut).
+    par_defaut = hello_frame("p4", world, world_hash(world), nd_agents=2)["tick_seconds"]
+    assert par_defaut == 0.6
+
+
+def test_hello_du_serveur_expose_tick_seconds_du_sim() -> None:
+    sim = _sim()
+    b = Broadcaster(sim)
+    h = b.current_hello_frame()
+    assert h["tick_seconds"] == sim.tick_seconds
+    assert h["tick_seconds"] != 0.6  # ce n'est pas la constante par défaut de hello_frame
+
+
 def test_chaque_type_du_journal_a_sa_trame() -> None:
     def env(t: str, data: dict[str, object]) -> EventEnvelope:
         return EventEnvelope("p4", 1, t, 2, 2, data=data)
@@ -176,3 +194,99 @@ def test_le_serveur_repond_hello_ack_dossier_et_erreurs() -> None:
     # l'injection n'est pas appliquée tout de suite : elle attend le tick suivant
     assert sim.scene.smoke is False
     assert sim._injections == [{"kind": "smoke"}]
+
+
+# ---- commande trace (chaîne causale) ----
+
+_METRIC_FRAME_TYPES = {
+    "snapshot",
+    "decision",
+    "message",
+    "hazard",
+    "evacuated",
+    "crowd",
+    "indicators",
+}
+
+
+async def _bus_vers_frames(b: Broadcaster, bus: MemoryBus) -> None:
+    """Rejoue dans le diffuseur les trames réellement produites par le run."""
+    for env in bus.envelopes:
+        await b.broadcast(frame_for(env), record=True)
+
+
+def test_trace_agent_retient_une_decision_reelle() -> None:
+    bus = MemoryBus()
+    sim = _sim(bus=bus)
+    sim.run([Timestep(1, smoke=True), Timestep(2), Timestep(3)])
+    b = Broadcaster(sim)
+    asyncio.run(_bus_vers_frames(b, bus))
+    assert any(f.get("type") == "decision" for f in b.recorded_frames)
+
+    ws = FakeWS([])
+    asyncio.run(b._handle_trace(ws, {"type": "trace", "agent": "A01"}))
+    assert len(ws.sent) == 1
+    resp = ws.sent[0]
+    assert resp["type"] == "trace"
+    assert resp["run_id"] == sim.run_id
+    assert resp["target"] == {"kind": "agent", "id": "A01"}
+    assert resp["value"] is not None                      # intention / croyance
+    chain = resp["chain"]
+    assert any(c["type"] == "decision" for c in chain), chain  # au moins une décision réelle
+    # non-invention : chaque seq de la chaîne existe dans les trames enregistrées
+    recorded_seqs = {int(f["seq"]) for f in b.recorded_frames if f.get("seq") is not None}
+    assert all(int(c["seq"]) in recorded_seqs for c in chain)
+    assert resp["truncated"] is False
+
+
+def test_trace_metric_renvoie_valeur_crowd() -> None:
+    bus = MemoryBus()
+    sim = _sim(bus=bus)
+    sim.run([Timestep(1, smoke=True), Timestep(2), Timestep(3)])
+    b = Broadcaster(sim)
+    asyncio.run(_bus_vers_frames(b, bus))
+    crowds = [f for f in b.recorded_frames if f.get("type") == "crowd"]
+    assert crowds, "le run doit avoir produit au moins une trame crowd"
+    expected = crowds[-1].get("I1")
+
+    ws = FakeWS([])
+    asyncio.run(b._handle_trace(ws, {"type": "trace", "metric": "I1"}))
+    resp = ws.sent[0]
+    assert resp["type"] == "trace"
+    assert resp["target"] == {"kind": "metric", "id": "I1"}
+    assert resp["value"] == expected                      # valeur de la trame crowd réelle
+    assert all(c["type"] in _METRIC_FRAME_TYPES for c in resp["chain"])
+    recorded_seqs = {int(f["seq"]) for f in b.recorded_frames if f.get("seq") is not None}
+    assert all(int(c["seq"]) in recorded_seqs for c in resp["chain"])
+
+
+def test_trace_agent_inconnu_renvoie_agent_not_found() -> None:
+    sim = _sim()
+    b = Broadcaster(sim)
+    ws = FakeWS([])
+    asyncio.run(b._handle_trace(ws, {"type": "trace", "agent": "A99"}))
+    resp = ws.sent[0]
+    assert resp["type"] == "error"
+    assert resp["error"]["code"] == "agent_not_found"
+
+
+def test_trace_metrique_inconnue_renvoie_metric_not_found() -> None:
+    sim = _sim()
+    b = Broadcaster(sim)
+    ws = FakeWS([])
+    asyncio.run(b._handle_trace(ws, {"type": "trace", "metric": "I99"}))
+    resp = ws.sent[0]
+    assert resp["type"] == "error"
+    assert resp["error"]["code"] == "metric_not_found"
+
+
+def test_trace_sans_trame_repond_sans_crash() -> None:
+    sim = _sim()
+    b = Broadcaster(sim)  # aucune trame enregistrée
+    ws = FakeWS([])
+    asyncio.run(b._handle_trace(ws, {"type": "trace", "metric": "I1"}))
+    resp = ws.sent[0]
+    assert resp["type"] == "trace"
+    assert resp["value"] is None
+    assert resp["chain"] == []
+    assert resp["truncated"] is False

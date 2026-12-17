@@ -34,6 +34,7 @@ from urllib.parse import urlparse
 import numpy as np
 
 from maree.v3.adapters.physics import JuPedSimCrowd
+from maree.v3.agents.agent import Agent
 from maree.v3.agents.knowledge import Belief, Source
 from maree.v3.api.dossier import agent_dossier
 from maree.v3.api.frames import (
@@ -74,6 +75,44 @@ _NON_RECORDED_TYPES: frozenset[str] = frozenset({
     "agent_dossier",
 })
 _SLUG_RE = re.compile(r"[^a-zA-Z0-9_-]+")
+
+#: métriques de foule exposées par la trame ``crowd`` (api/frames.py)
+TRACE_METRICS: frozenset[str] = frozenset({f"I{i}" for i in range(1, 8)})
+#: nombre maximal d'éléments dans une chaîne causale retournée par `trace`
+TRACE_CHAIN_LIMIT = 40
+#: types de trames qui peuvent alimenter une métrique de foule
+TRACE_METRIC_FRAME_TYPES: frozenset[str] = frozenset(
+    {"snapshot", "decision", "message", "hazard", "evacuated", "crowd", "indicators"}
+)
+
+
+def _trace_summary(frame: dict[str, Any]) -> str:
+    """Résumé lisible d'une trame pour une chaîne causale ``trace``."""
+    ftype = str(frame.get("type", "event"))
+    agent = frame.get("agent") or frame.get("emitter")
+    if ftype == "decision":
+        return f"{agent} décide {frame.get('action')} vers {frame.get('target')}"
+    if ftype == "evacuated":
+        return f"{agent} évacué par {frame.get('exit') or 'une sortie'}"
+    if ftype == "message":
+        return f"{agent} dit : {frame.get('content')}"
+    if ftype == "snapshot":
+        agents = frame.get("agents") or {}
+        return f"snapshot : {len(agents)} agent(s) positionné(s)"
+    if ftype == "crowd":
+        parts = []
+        for key in ("I1", "I2", "I3", "I4", "I5", "I6", "I7"):
+            val = frame.get(key)
+            if val is not None:
+                parts.append(f"{key}={val}")
+        return "crowd : " + " ".join(parts) if parts else "crowd : indicateurs"
+    if ftype == "hazard":
+        return f"danger {frame.get('source')} ({frame.get('kind')})"
+    if ftype == "indicators":
+        return f"indicateurs : consensus={frame.get('consensus')}"
+    if ftype == "event":
+        return f"événement {frame.get('event_type')}"
+    return ftype
 
 
 WORLD_META: dict[str, tuple[str, str]] = {
@@ -627,6 +666,9 @@ class Broadcaster:
             if self.available_worlds is not None:
                 frame["available_worlds"] = self.available_worlds
             frame["capabilities"] = caps
+            frame.setdefault(
+                "tick_seconds", float(getattr(self._sim, "tick_seconds", 0.6))
+            )
             return frame
 
         return hello_frame(
@@ -643,6 +685,7 @@ class Broadcaster:
             speed=self._speed,
             replay=is_replay,
             can_playback=True,
+            tick_seconds=self.sim.tick_seconds,
         )
 
     def current_world_frame(self) -> dict[str, Any]:
@@ -852,6 +895,144 @@ class Broadcaster:
         """Dernière trame diffusée (utile au client qui se connecte en cours)."""
         return self._last
 
+    def _agent_named(self, name: str) -> Agent | None:
+        """Retourne l'agent du run courant portant ce nom (ex. ``A19``)."""
+        for inst in self._sim.scene.instances.values():
+            if inst.agent.name == name:
+                return inst.agent
+        return None
+
+    @staticmethod
+    def _agent_current_value(agent: Agent) -> dict[str, Any] | None:
+        """Valeur courante de l'agent : intention (dernière décision) et croyances."""
+        value: dict[str, Any] = {}
+        decision = agent._last_decision
+        if decision is not None:
+            value["intention"] = {
+                "action": decision.action.value,
+                "target": decision.target,
+            }
+        if agent.knowledge.beliefs:
+            value["beliefs"] = {
+                key: {"confidence": b.confidence, "source": b.source.value}
+                for key, b in sorted(agent.knowledge.beliefs.items())
+            }
+        return value or None
+
+    @staticmethod
+    def _metric_current_value(
+        recorded: list[dict[str, Any]], metric: str
+    ) -> int | float | None:
+        """Dernière valeur connue d'une métrique de foule, depuis une trame crowd réelle."""
+        for frame in reversed(recorded):
+            if str(frame.get("type")) == "crowd" and frame.get(metric) is not None:
+                return frame.get(metric)
+        return None
+
+    def _relevant_agent_frames(
+        self, recorded: list[dict[str, Any]], name: str
+    ) -> list[dict[str, Any]]:
+        """Trames enregistrées qui concernent l'agent, plus le snapshot courant."""
+        relevant: list[dict[str, Any]] = []
+        for frame in recorded:
+            ftype = str(frame.get("type", ""))
+            if ftype not in {"decision", "evacuated", "message"}:
+                continue
+            emitter = str(frame.get("agent") or frame.get("emitter") or "")
+            if emitter == name:
+                relevant.append(frame)
+        if self._last_snapshot is not None:
+            relevant.append(self._last_snapshot)
+        relevant.sort(key=lambda f: int(f.get("seq") or 0))
+        return relevant
+
+    async def _handle_trace(self, websocket: Any, msg: dict[str, Any]) -> None:
+        """Commande WS ``trace`` : chaîne causale d'un agent ou d'une métrique.
+
+        Construite uniquement à partir des trames réellement enregistrées
+        (``self._recorded_frames``) : aucune donnée n'est inventée.
+        """
+        run_id = self.active_run_id
+        target_agent = msg.get("agent")
+        target_metric = msg.get("metric")
+
+        if target_agent is None and target_metric is None:
+            await self.send(
+                websocket,
+                error_frame(
+                    run_id,
+                    "missing_parameter",
+                    "paramètre 'agent' ou 'metric' requis",
+                ),
+            )
+            return
+
+        recorded = list(self._recorded_frames)
+        value: Any
+
+        if target_agent is not None:
+            name = str(target_agent).strip()
+            agent = self._agent_named(name)
+            if agent is None:
+                await self.send(
+                    websocket,
+                    error_frame(
+                        run_id,
+                        "agent_not_found",
+                        f"agent inconnu : {name!r}",
+                    ),
+                )
+                return
+            relevant = self._relevant_agent_frames(recorded, name)
+            value = self._agent_current_value(agent)
+            target: dict[str, Any] = {"kind": "agent", "id": name}
+        else:
+            metric = str(target_metric).strip()
+            if metric not in TRACE_METRICS:
+                await self.send(
+                    websocket,
+                    error_frame(
+                        run_id,
+                        "metric_not_found",
+                        f"métrique inconnue : {metric!r}",
+                    ),
+                )
+                return
+            relevant = [
+                f
+                for f in recorded
+                if str(f.get("type", "")) in TRACE_METRIC_FRAME_TYPES
+            ]
+            relevant.sort(key=lambda f: int(f.get("seq") or 0))
+            value = self._metric_current_value(recorded, metric)
+            target = {"kind": "metric", "id": metric}
+
+        truncated = len(relevant) > TRACE_CHAIN_LIMIT
+        if truncated:
+            relevant = relevant[-TRACE_CHAIN_LIMIT:]
+        chain = [
+            {
+                "seq": int(f.get("seq") or 0),
+                "tick": int(f.get("t_trait") or f.get("t_prod") or 0),
+                "type": str(f.get("type", "event")),
+                "summary": _trace_summary(f),
+            }
+            for f in relevant
+        ]
+        await self.send(
+            websocket,
+            {
+                "v": PROTOCOL_VERSION,
+                "type": "trace",
+                "run_id": run_id,
+                "tick": int(getattr(self.sim.scene, "tick", 0) or 0),
+                "target": target,
+                "value": value,
+                "chain": chain,
+                "truncated": truncated,
+            },
+        )
+
     async def handler(self, websocket: Any) -> None:
         self.clients.add(websocket)
         self.connected.set()
@@ -904,6 +1085,8 @@ class Broadcaster:
                 ))
             else:
                 await self.send(websocket, dossier)
+        elif t == "trace":
+            await self._handle_trace(websocket, msg)
         elif t == "pause":
             self._paused = True
             await self._reply_and_broadcast(websocket, playback_frame(True, self._speed))
