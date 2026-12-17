@@ -13,6 +13,7 @@ const SMOKE_RETICLE: Color = Color(0.55, 0.72, 0.86, 0.78)
 var fx_root: Node3D
 var hazards_fx: HazardsScript = HazardsScript.new()
 var smoke_fx: Node3D
+var smoke_cells: Dictionary = {}
 var waves: Array = []
 var speech_links: Array = []
 var click_marker: MeshInstance3D
@@ -40,6 +41,7 @@ func clear_all() -> void:
 			wn.queue_free()
 	waves.clear()
 	clear_smoke_fx()
+	clear_cells()
 	if overlay_drawn:
 		overlay_mesh.clear_surfaces()
 		overlay_drawn = false
@@ -56,6 +58,15 @@ func clear_all() -> void:
 func clear_smoke_fx() -> void:
 	hazards_fx.clear_all()
 	smoke_fx = null
+
+
+func clear_cells() -> void:
+	for key in smoke_cells.keys():
+		var mi: MeshInstance3D = smoke_cells[key]
+		if mi != null and is_instance_valid(mi):
+			mi.mesh = null
+			mi.queue_free()
+	smoke_cells.clear()
 
 
 func set_hazard(
@@ -77,6 +88,74 @@ func sync_hazards(hazards_map: Dictionary, default_elev: float) -> void:
 
 func set_smoke(pos: Vector2, radius: float, elev: float) -> void:
 	set_hazard("smoke_0", "smoke", pos, radius, 1.0, elev)
+
+
+func sync_cells(cells_map: Dictionary, elev_of_fn: Callable) -> void:
+	if fx_root == null:
+		return
+	var wanted: Dictionary = {}
+	for lv in cells_map:
+		var arr: Variant = cells_map[lv]
+		if typeof(arr) != TYPE_ARRAY:
+			continue
+		var elev: float = 0.0
+		if elev_of_fn != null:
+			var ev: Variant = elev_of_fn.call(lv)
+			if ev != null:
+				elev = float(ev)
+		for c in arr:
+			if typeof(c) != TYPE_DICTIONARY:
+				continue
+			var dens: float = clampf(float(c.get("density", 0.0)), 0.0, 1.0)
+			if dens <= 0.0:
+				continue
+			var x: float = float(c.get("x", 0.0))
+			var y: float = float(c.get("y", 0.0))
+			var key: String = "%s|%d|%d" % [lv, int(round(x * 4.0)), int(round(y * 4.0))]
+			var mi: MeshInstance3D = smoke_cells.get(key, null)
+			if mi == null or not is_instance_valid(mi):
+				mi = _build_cell_mesh(dens)
+				smoke_cells[key] = mi
+				fx_root.add_child(mi)
+			mi.position = Vector3(x, elev + 0.5 * _cell_height(dens), y)
+			var s: float = 0.8 + 1.6 * dens
+			mi.scale = Vector3(s, 1.0, s)
+			var a: float = clampf(0.22 + 0.60 * dens, 0.0, 0.85)
+			var shade: float = 0.68 + 0.18 * dens
+			mi.material_override.albedo_color = Color(shade, shade + 0.04, shade + 0.10, a)
+			mi.visible = true
+			wanted[key] = true
+	var stale: Array = smoke_cells.keys().duplicate()
+	for key in stale:
+		if not wanted.has(key):
+			var mi: MeshInstance3D = smoke_cells[key]
+			if mi != null and is_instance_valid(mi):
+				mi.mesh = null
+				mi.queue_free()
+			smoke_cells.erase(key)
+
+
+func _cell_height(dens: float) -> float:
+	return clampf(1.6 + 2.6 * dens, 1.6, 4.2)
+
+
+func _build_cell_mesh(dens: float) -> MeshInstance3D:
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var cm: CylinderMesh = CylinderMesh.new()
+	cm.height = _cell_height(dens)
+	cm.radius = 1.0
+	cm.radial_segments = 16
+	cm.rings = 2
+	mi.mesh = cm
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	m.albedo_color = Color(0.72, 0.76, 0.84, 0.5)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 func update_placement_reticle(active: bool, pos: Vector3, radius: float, kind: String) -> void:
