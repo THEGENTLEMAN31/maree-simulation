@@ -58,6 +58,7 @@ def world_to_json(world) -> dict:
                         "between": list(p.between),
                         "segment": _segment(p.segment),
                         "width": p.width,
+                        "state": p.state,
                     }
                     for p in lv.portals
                 ],
@@ -122,7 +123,7 @@ def main() -> int:
     data = world_to_json(world)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    out.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     n_levels = len(data["levels"])
     n_spaces = sum(len(lvl["spaces"]) for lvl in data["levels"])
     n_exits = sum(len(lvl["exits"]) for lvl in data["levels"])
