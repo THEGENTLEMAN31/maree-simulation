@@ -1,5 +1,26 @@
 # AGENTS.md — mémoire de chantier
 
+> ## ⚠️ PRIORITÉ — plan courant (2026-12-17)
+> **Lis `.planning/STATE.md`, `.planning/SPECS.md` et `.planning/TASKS.md` avant d'agir.**
+> Ce fichier contient beaucoup de mémoire historique (v2, Port-Aubel, 2.5D, iso).
+> Règles qui priment sur tout le reste :
+> - Le projet est l'évacuation d'une foule **dans un bâtiment en feu multi-étages**.
+>   3 bâtiments principaux : `immeuble_aubel` (bureaux R+3), `mall_aubel` (R+1),
+>   `museum_aubel` (R+1 à compléter). `station`/`conference`/`port` = legacy.
+> - **Toute consigne de rendu 2.5D/isométrique/fausse 3D/placeholders est
+>   abandonnée.** Cible : vraie 3D Godot 4, qualité « jeu sorti après 2020 »,
+>   ≥ 30 FPS constants mesurés (1 % low), locomotion crédible des agents.
+> - Front de référence = Godot (`godot/project`, scène `main.tscn` → `main_3d.tscn`).
+>   Le web doit devenir un client v3 (Three.js), plus de v2/8765.
+> - Assets : toujours réels, téléchargés, licenciés et crédités (aucun asset généré).
+> - Ne jamais casser la stack locale `llama.cpp` (routeur 8080 = `llama-stack.service`,
+>   `presets.ini`) ni Pi ; Qwen4 local doit être déchargé (POST `/models/unload`)
+>   avant tout rendu/capture/mesure GPU.
+> - Travail par branche `tNN-slug` + worktree, tests + gates verts, commit + push.
+
+_Le reste ci-dessous est la mémoire historique (v2/v3.0) : utile pour les
+pièges, pas pour la direction visuelle._
+
 _Ce fichier n'est pas de la documentation utilisateur. C'est ce qu'il faut
 savoir **avant** de toucher au code, et surtout ce qui a déjà coûté du
 temps. Mis à jour le 2026-10-28._
