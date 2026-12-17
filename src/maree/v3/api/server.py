@@ -65,6 +65,13 @@ DEFAULT_SAVED_DIR = Path("runs/v3/saved")
 MIN_SPEED = 0.25
 MAX_SPEED = 4.0
 
+#: Bâtiments principaux (affichés dans le lobby / ``available_worlds`` par
+#: défaut). Les autres mondes v3 (station, conférence, port) passent en
+#: ``legacy`` : toujours chargeables via ``load_world`` / ``switch_world``, mais
+#: hors sélection principale à moins de ``MAREE_INCLUDE_LEGACY=1``.
+PRIMARY_WORLDS: frozenset[str] = frozenset({"immeuble_aubel", "mall_aubel", "museum_aubel"})
+LEGACY_WORLDS: frozenset[str] = frozenset({"station_aubel", "conference_aubel", "port_aubel"})
+
 _NON_RECORDED_TYPES: frozenset[str] = frozenset({
     "playback",
     "ack",
@@ -83,7 +90,8 @@ WORLD_META: dict[str, tuple[str, str]] = {
     ),
     "museum_aubel": (
         "Musée Aubel",
-        "Musée d'art de plain-pied avec galerie centrale en goulot et rotonde (64×42 m)",
+        "Musée sur 2 niveaux (R+1) : galerie, rotonde RDC et mezzanine "
+        "galerie haute / cabinet reliés par une cage d'escalier (64×42 m)",
     ),
     "station_aubel": (
         "Gare / Métro Aubel",
@@ -153,11 +161,25 @@ def _world_entry(w: WorldSpec, path_str: str) -> dict[str, Any]:
         "path": path_str,
         "title": title,
         "description": description,
+        "role": "legacy" if w.id in LEGACY_WORLDS else "primary",
         "levels": [lv.id for lv in w.levels],
         "dimensions": dims,
         "spaces": spaces,
         "exits": exits,
     }
+
+
+def worlds_for_client(worlds: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Filtre la liste des mondes envoyée aux clients (``hello``).
+
+    Par défaut seuls les trois bâtiments ``primary`` sont proposés ; les
+    mondes ``legacy`` restent chargeables via ``load_world`` / ``switch_world``.
+    Positionner ``MAREE_INCLUDE_LEGACY=1`` pour les réinclure (builtin inclus).
+    """
+    include_legacy = os.environ.get("MAREE_INCLUDE_LEGACY") == "1"
+    if include_legacy:
+        return worlds
+    return [w for w in worlds if w.get("id") in PRIMARY_WORLDS]
 
 
 def discover_worlds(configs_dir: Path | str = "configs/world") -> list[dict[str, Any]]:
@@ -1036,7 +1058,7 @@ async def serve_simulation(
     from websockets.asyncio.server import serve
 
     switch_queue: asyncio.Queue[tuple[Any, dict[str, Any]]] = asyncio.Queue()
-    available = discover_worlds()
+    available = worlds_for_client(discover_worlds())
 
     broadcaster = Broadcaster(
         sim,
@@ -1337,13 +1359,16 @@ __all__ = [
     "DEFAULT_SAVED_DIR",
     "DEFAULT_SMOKE_TICK",
     "DEFAULT_WORLD",
+    "LEGACY_WORLDS",
     "MAX_SPEED",
     "MIN_SPEED",
     "POLICIES",
+    "PRIMARY_WORLDS",
     "Broadcaster",
     "build_simulation",
     "clamp_speed",
     "discover_worlds",
     "load_world",
     "serve_simulation",
+    "worlds_for_client",
 ]

@@ -20,7 +20,12 @@ from maree.v3.api.frames import (
     hello_frame,
     world_frame,
 )
-from maree.v3.api.server import Broadcaster
+from maree.v3.api.server import (
+    Broadcaster,
+    discover_worlds,
+    load_world,
+    worlds_for_client,
+)
 from maree.v3.core.ports import PolicyName
 from maree.v3.sim.bus import EventEnvelope, MemoryBus
 from maree.v3.sim.journal import world_hash
@@ -176,3 +181,44 @@ def test_le_serveur_repond_hello_ack_dossier_et_erreurs() -> None:
     # l'injection n'est pas appliquée tout de suite : elle attend le tick suivant
     assert sim.scene.smoke is False
     assert sim._injections == [{"kind": "smoke"}]
+
+
+# ---- classement primary / legacy des mondes ----
+
+def test_discover_worlds_porte_le_role_de_chaque_monde() -> None:
+    discovered = {w["id"]: w for w in discover_worlds()}
+    for wid, w in discovered.items():
+        assert w["role"] in ("primary", "legacy"), (wid, w)
+        assert w["role"] == (
+            "legacy" if wid in {"station_aubel", "conference_aubel"} else "primary"
+        )
+
+
+def test_available_worlds_par_defaut_exactement_les_trois_primary() -> None:
+    available = worlds_for_client(discover_worlds())
+    ids = {w["id"] for w in available}
+    assert ids == {"immeuble_aubel", "mall_aubel", "museum_aubel"}, ids
+    assert all(w["role"] == "primary" for w in available)
+    # le descripteur du musée mentionne le R+1
+    by_id = {w["id"]: w for w in available}
+    assert "R+1" in by_id["museum_aubel"]["description"] or "2 niveaux" in by_id["museum_aubel"]["description"]
+
+
+def test_available_worlds_inclut_les_legacy_avec_variable_d_env(monkeypatch) -> None:
+    monkeypatch.setenv("MAREE_INCLUDE_LEGACY", "1")
+    available = worlds_for_client(discover_worlds())
+    ids = {w["id"] for w in available}
+    # port_aubel est un plan v2 (non loadable par le loader v3) : seuls
+    # station et conférence figurent parmi les legacy v3 découverts.
+    assert {"station_aubel", "conference_aubel"}.issubset(ids), ids
+    assert all(
+        w["role"] == "legacy"
+        for w in available
+        if w["id"] in {"station_aubel", "conference_aubel"}
+    )
+
+
+def test_load_world_station_aubel_toujours_fonctionnel() -> None:
+    station = load_world("station_aubel")
+    assert station.id == "station_aubel"
+    assert station.level("L0").id == "L0"

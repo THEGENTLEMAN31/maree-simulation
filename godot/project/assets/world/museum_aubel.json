@@ -6,7 +6,7 @@
   "levels": [
     {
       "id": "L0",
-      "name": "Rez-de-chaussée — Galeries & Rotonde",
+      "name": "Rez-de-chaussée — Accueil, Galerie & Rotonde",
       "elevation": 0.0,
       "height": 5.0,
       "outline": [
@@ -528,17 +528,311 @@
           "kind": "banc"
         }
       ]
+    },
+    {
+      "id": "L1",
+      "name": "Mezzanine — Galerie haute & Cabinet",
+      "elevation": 5.0,
+      "height": 5.0,
+      "outline": [
+        [
+          0.0,
+          4.0
+        ],
+        [
+          4.0,
+          0.0
+        ],
+        [
+          22.0,
+          0.0
+        ],
+        [
+          22.0,
+          5.0
+        ],
+        [
+          44.0,
+          5.0
+        ],
+        [
+          44.0,
+          2.0
+        ],
+        [
+          58.0,
+          2.0
+        ],
+        [
+          64.0,
+          8.0
+        ],
+        [
+          64.0,
+          34.0
+        ],
+        [
+          58.0,
+          40.0
+        ],
+        [
+          44.0,
+          40.0
+        ],
+        [
+          44.0,
+          42.0
+        ],
+        [
+          22.0,
+          42.0
+        ],
+        [
+          22.0,
+          38.0
+        ],
+        [
+          4.0,
+          38.0
+        ],
+        [
+          0.0,
+          34.0
+        ]
+      ],
+      "holes": [],
+      "spaces": [
+        {
+          "id": "S_GALERIE_HAUTE",
+          "kind": "galerie_haute",
+          "polygon": [
+            [
+              22.0,
+              5.0
+            ],
+            [
+              44.0,
+              5.0
+            ],
+            [
+              44.0,
+              42.0
+            ],
+            [
+              22.0,
+              42.0
+            ]
+          ],
+          "occupancy": 80.0
+        },
+        {
+          "id": "S_CABINET",
+          "kind": "cabinet",
+          "polygon": [
+            [
+              44.0,
+              2.0
+            ],
+            [
+              58.0,
+              2.0
+            ],
+            [
+              64.0,
+              8.0
+            ],
+            [
+              64.0,
+              34.0
+            ],
+            [
+              58.0,
+              40.0
+            ],
+            [
+              44.0,
+              40.0
+            ]
+          ],
+          "occupancy": 60.0
+        }
+      ],
+      "portals": [
+        {
+          "id": "P_GALERIE_HAUTE_CABINET",
+          "between": [
+            "S_GALERIE_HAUTE",
+            "S_CABINET"
+          ],
+          "segment": [
+            [
+              44.0,
+              18.0
+            ],
+            [
+              44.0,
+              24.0
+            ]
+          ],
+          "width": 6.0,
+          "state": "open"
+        }
+      ],
+      "exits": [],
+      "obstacles": [
+        {
+          "id": "O_VITRINE_L1_SUD",
+          "polygon": [
+            [
+              28.0,
+              10.0
+            ],
+            [
+              38.0,
+              10.0
+            ],
+            [
+              38.0,
+              14.5
+            ],
+            [
+              28.0,
+              14.5
+            ]
+          ],
+          "height": 2.4,
+          "kind": "vitrine"
+        },
+        {
+          "id": "O_SOCLE_L1",
+          "polygon": [
+            [
+              30.0,
+              28.0
+            ],
+            [
+              35.0,
+              28.0
+            ],
+            [
+              35.0,
+              32.0
+            ],
+            [
+              30.0,
+              32.0
+            ]
+          ],
+          "height": 1.6,
+          "kind": "socle"
+        },
+        {
+          "id": "O_BANC_L1",
+          "polygon": [
+            [
+              38.0,
+              30.0
+            ],
+            [
+              42.0,
+              30.0
+            ],
+            [
+              42.0,
+              34.0
+            ],
+            [
+              38.0,
+              34.0
+            ]
+          ],
+          "height": 0.6,
+          "kind": "banc"
+        },
+        {
+          "id": "O_CLOISON_CABINET_S",
+          "polygon": [
+            [
+              45.0,
+              10.0
+            ],
+            [
+              45.4,
+              10.0
+            ],
+            [
+              45.4,
+              26.0
+            ],
+            [
+              45.0,
+              26.0
+            ]
+          ],
+          "height": 4.5,
+          "kind": "partition"
+        },
+        {
+          "id": "O_SOCLE_CABINET",
+          "polygon": [
+            [
+              50.0,
+              30.0
+            ],
+            [
+              55.0,
+              30.0
+            ],
+            [
+              55.0,
+              33.0
+            ],
+            [
+              50.0,
+              33.0
+            ]
+          ],
+          "height": 1.6,
+          "kind": "socle"
+        }
+      ]
     }
   ],
-  "vertical": [],
+  "vertical": [
+    {
+      "id": "ST_MAIN",
+      "kind": "stair",
+      "from": "L0",
+      "to": "L1",
+      "polygon": [
+        [
+          30.0,
+          18.0
+        ],
+        [
+          36.0,
+          18.0
+        ],
+        [
+          36.0,
+          24.0
+        ],
+        [
+          30.0,
+          24.0
+        ]
+      ],
+      "width": 2.4
+    }
+  ],
   "hazards": [
     {
       "id": "F_SALLE",
       "kind": "fire",
       "level": "L0",
       "position": [
-        33.0,
-        21.0
+        52.0,
+        26.0
       ]
     }
   ]

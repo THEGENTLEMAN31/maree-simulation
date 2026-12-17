@@ -22,6 +22,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from maree.v3.adapters.physics import JuPedSimCrowd
 from maree.v3.api.frames import world_frame
@@ -245,12 +246,19 @@ def test_v3_serve_build_simulation_mall_l0_et_l1() -> None:
 def test_museum_aubel_loads_validates_and_spawns_60_agents_cleanly() -> None:
     world = load(MUSEUM_PATH)
     assert world.id == "museum_aubel"
-    assert len(world.levels) == 1
+    assert [lv.id for lv in world.levels] == ["L0", "L1"]  # R+1
     lvl = world.level("L0")
     assert len(lvl.spaces) == 3
     assert set(s.id for s in lvl.spaces) == {"S_ENTREE", "S_GALERIE", "S_ROTONDE"}
     assert [e.id for e in lvl.exits] == ["A", "B", "C"]
     assert [e.width for e in lvl.exits] == [5.0, 2.5, 1.5]
+
+    # L1 : mezzanine accessible par l'escalier, pas de sortie propre
+    l1 = world.level("L1")
+    assert l1.elevation == pytest.approx(5.0)
+    assert set(s.id for s in l1.spaces) == {"S_GALERIE_HAUTE", "S_CABINET"}
+    assert l1.exits == ()
+    assert any(v.id == "ST_MAIN" and v.kind == "stair" for v in world.vertical)
 
     graph = NavigationGraph(world)
     art = build_sim_artifact(world, graph, np.random.default_rng(11), spawn_per_space=6)
@@ -316,11 +324,18 @@ def test_discover_worlds_finds_all_4_yaml_worlds_and_hall_3() -> None:
     expected_ids = {
         "mall_aubel",
         "museum_aubel",
+        "immeuble_aubel",
         "station_aubel",
         "conference_aubel",
         "hall_3",
     }
     assert expected_ids.issubset(by_id.keys()), by_id.keys()
+    # rôle : les 3 bâtiments principaux en primary, les autres en legacy
+    assert by_id["mall_aubel"]["role"] == "primary"
+    assert by_id["museum_aubel"]["role"] == "primary"
+    assert by_id["immeuble_aubel"]["role"] == "primary"
+    assert by_id["station_aubel"]["role"] == "legacy"
+    assert by_id["conference_aubel"]["role"] == "legacy"
 
     assert by_id["mall_aubel"]["levels"] == ["L0", "L1"]
     assert by_id["mall_aubel"]["dimensions"] == [72.0, 48.0]
@@ -328,7 +343,7 @@ def test_discover_worlds_finds_all_4_yaml_worlds_and_hall_3() -> None:
     assert by_id["station_aubel"]["dimensions"] == [78.0, 38.0]
     assert by_id["conference_aubel"]["dimensions"] == [68.0, 44.0]
 
-    for wid in ("mall_aubel", "museum_aubel", "station_aubel", "conference_aubel"):
+    for wid in ("mall_aubel", "museum_aubel", "immeuble_aubel", "station_aubel", "conference_aubel"):
         entry = by_id[wid]
         assert entry["title"]
         assert entry["description"]
@@ -508,7 +523,10 @@ def test_live_ws_switch_world_mall_to_museum() -> None:
     assert types[-1] == "end"
 
 
-def test_live_ws_switch_world_station_and_conference() -> None:
+def test_live_ws_switch_world_station_and_conference(monkeypatch) -> None:
+    # les mondes legacy sont hors `available_worlds` par défaut ; on active
+    # l'échappatoire pour ce test (ils restent chargeables via switch_world).
+    monkeypatch.setenv("MAREE_INCLUDE_LEGACY", "1")
     async def scenario() -> list[dict[str, object]]:
         world_mall = load(MALL_PATH)
         graph_mall = NavigationGraph(world_mall)
