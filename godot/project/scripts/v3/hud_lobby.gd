@@ -60,8 +60,10 @@ func toggle_sessions_modal(saved_sessions: Array, sessions_btn: Button) -> void:
 func merged_lobby_worlds(
 	local_worlds: Dictionary, available_worlds: Array, is_live_switch: bool
 ) -> Array:
+	# Le lobby ne présente que les 3 bâtiments principaux (SPEC-01).
+	# station_aubel / conference_aubel restent scannés en local, mais hors sélection.
 	var preferred: Array[String] = [
-		"immeuble_aubel", "mall_aubel", "museum_aubel", "station_aubel", "conference_aubel",
+		"immeuble_aubel", "mall_aubel", "museum_aubel",
 	]
 	var by_id: Dictionary = {}
 	for wid in local_worlds:
@@ -99,9 +101,6 @@ func merged_lobby_worlds(
 	for pid in preferred:
 		if by_id.has(pid):
 			out.append(by_id[pid])
-	for k in by_id:
-		if not (str(k) in preferred):
-			out.append(by_id[k])
 	return out
 
 
