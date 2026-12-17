@@ -28,6 +28,8 @@ var _last_click_m: Vector2 = Vector2(-1.0, -1.0)
 var _fps_on: bool = false
 var _fps_n: int = 0
 var _fps_t: float = 0.0
+# Hash attendu du monde (hello.world.hash), pour la garde SPEC-07.
+var _expected_world_hash: String = ""
 
 
 func _get(property: StringName) -> Variant:
@@ -56,6 +58,9 @@ func _ready() -> void:
 		_hud.set_lobby_visible(false)
 	else:
 		_proto.connect_ws()
+		# MAREE_SKIP_LOBBY=1 : pas d'affichage de lobby, connexion WS immédiate.
+		if OS.get_environment("MAREE_SKIP_LOBBY") == "1":
+			_hud.set_lobby_visible(false)
 
 
 func _make_root(node_name: String) -> Node3D:
@@ -67,7 +72,7 @@ func _make_root(node_name: String) -> Node3D:
 
 func _wire_signals() -> void:
 	_proto.hello_received.connect(_on_hello)
-	_proto.world_received.connect(func(_w: String, d: Dictionary) -> void: build_world(d))
+	_proto.world_received.connect(func(_w: String, d: Dictionary) -> void: _on_world_frame(_w, d))
 	_proto.snapshot_received.connect(_on_snapshot)
 	_proto.decision_received.connect(_on_decision)
 	_proto.evacuated_received.connect(_on_evacuated)
@@ -151,6 +156,37 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func clear_world() -> void:
 	_wb.clear_world(_world_root, _exterior_root)
+
+
+# Garde hash SPEC-07 : refuse de rendre le monde si hello.world.hash et
+# world.world_hash divergent. Affiche un écran d'erreur explicite à la place.
+func _on_world_frame(_world_id: String, world: Dictionary) -> void:
+	var expected := _expected_world_hash
+	var actual := str(world.get("world_hash", ""))
+	if not expected.is_empty() and not actual.is_empty() and actual != expected:
+		_show_hash_error(expected, actual)
+		return
+	build_world(world)
+
+
+func _show_hash_error(expected: String, actual: String) -> void:
+	var layer: CanvasLayer = _hud.hud
+	var overlay: ColorRect = ColorRect.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.16, 0.06, 0.06, 0.96)
+	overlay.name = "HashErrorOverlay"
+	layer.add_child(overlay)
+	var label: Label = Label.new()
+	label.text = (
+		"Hash du monde incohérent — rendu interrompu.\n"
+		+ "Attendu : %s\nReçu : %s" % [expected, actual]
+	)
+	label.set_anchors_preset(Control.PRESET_CENTER)
+	label.custom_minimum_size = Vector2(520.0, 160.0)
+	label.add_theme_color_override("font_color", Color.WHITE)
+	label.add_theme_font_size_override("font_size", 16)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	overlay.add_child(label)
 
 
 func build_world(world: Dictionary) -> void:
@@ -279,6 +315,9 @@ func _on_follow_toggled(on: bool) -> void:
 
 
 func _on_hello(_payload: Dictionary) -> void:
+	var wi: Variant = _payload.get("world", {})
+	if typeof(wi) == TYPE_DICTIONARY:
+		_expected_world_hash = str((wi as Dictionary).get("hash", ""))
 	_hud.apply_live_state(_proto.live, "switch_world" in _proto.caps)
 	_hud.lobby_ui.refresh_world_picker(
 		_proto.available_worlds, _proto.policies, _proto.world_id,

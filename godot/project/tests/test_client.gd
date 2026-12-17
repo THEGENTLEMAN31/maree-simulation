@@ -457,7 +457,7 @@ func _offline_world3d() -> void:
 	_check(w._cam.fov <= 54.0, "3D caméra : FOV architectural naturel (%.1f)" % w._cam.fov)
 	_check(not w._drawer.visible, "3D HUD : tiroir Directeur de crise replié par défaut")
 	_check(w._lobby != null and w._local_worlds.size() >= 4, "3D Lobby : 4 mondes locaux découverts (%d)" % w._local_worlds.size())
-	_check(w._lobby_cards.size() >= 4, "3D Lobby : 4 cartes mondes affichées (%d)" % w._lobby_cards.size())
+	_check(w._lobby_cards.size() == 3, "3D Lobby : 3 bâtiments principaux affichés (%d)" % w._lobby_cards.size())
 	w.set_lobby_visible(false)
 	_check(not w._lobby.visible, "3D Lobby : masquage propre")
 
@@ -740,7 +740,7 @@ func _offline_world3d() -> void:
 	# 6) Immeuble Aubel (#1 lobby card, multi-pièces, coquille Cut, locomotion, badge LLM vs Repli)
 	var lobby_list: Array = w._merged_lobby_worlds()
 	_check(not lobby_list.is_empty() and str(lobby_list[0].get("id", "")) == "immeuble_aubel", "3D Lobby : immeuble_aubel en carte #1")
-	_check(w._local_worlds.size() >= 5 and w._lobby_cards.size() >= 5, "3D Lobby : 5 mondes locaux & cartes affichées (%d)" % w._lobby_cards.size())
+	_check(w._local_worlds.size() >= 5 and w._lobby_cards.size() == 3, "3D Lobby : 5 mondes locaux scannés, 3 bâtiments principaux affichés (%d)" % w._lobby_cards.size())
 	var imm: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world/immeuble_aubel.json"))
 	_check(typeof(imm) == TYPE_DICTIONARY, "3D JSON immeuble_aubel : fichier valide")
 	imm["type"] = "world"
