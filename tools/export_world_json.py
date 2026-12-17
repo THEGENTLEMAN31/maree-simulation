@@ -124,8 +124,8 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     n_levels = len(data["levels"])
-    n_spaces = sum(len(l["spaces"]) for l in data["levels"])
-    n_exits = sum(len(l["exits"]) for l in data["levels"])
+    n_spaces = sum(len(lvl["spaces"]) for lvl in data["levels"])
+    n_exits = sum(len(lvl["exits"]) for lvl in data["levels"])
     print(
         f"monde {data['id']!r} : {n_levels} niveaux, {n_spaces} espaces, "
         f"{n_exits} sorties, {len(data['vertical'])} liens verticaux -> {out}"

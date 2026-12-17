@@ -115,7 +115,7 @@ def scene(width: int = 512, height: int = 320) -> Image.Image:
     """Plancher de scène : lames de bois, rampe de projecteurs au sud."""
     image, draw = canvas(width, height)
     plank = 26
-    for i, y in enumerate(range(0, height, plank)):
+    for _i, y in enumerate(range(0, height, plank)):
         base = 66 + int(RNG.integers(-9, 10))
         draw.rectangle((0, y, width, y + plank), fill=(base + 18, base + 2, base - 16, 255))
         draw.line((0, y, width, y), fill=(24, 18, 14, 255), width=3)

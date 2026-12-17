@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import io
 import json
-import shutil
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -165,7 +164,7 @@ def download_polyhaven_texture(asset_id: str, category: str, usage: str) -> None
     files = api_json(f"https://api.polyhaven.com/files/{asset_id}")
     author = ", ".join(info["authors"].keys())
     out = []
-    for map_name, suffix in [("Diffuse", "diff"), ("nor_gl", "nor_gl"), ("arm", "arm")]:
+    for map_name, _suffix in [("Diffuse", "diff"), ("nor_gl", "nor_gl"), ("arm", "arm")]:
         entry = files[map_name]["1k"]["jpg"]
         data = get(entry["url"])
         name = Path(entry["url"].split("?")[0]).name
