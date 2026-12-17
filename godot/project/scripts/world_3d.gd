@@ -28,6 +28,7 @@ var _last_click_m: Vector2 = Vector2(-1.0, -1.0)
 var _fps_on: bool = false
 var _fps_n: int = 0
 var _fps_t: float = 0.0
+var _fps_frame_times: Array = []
 # Hash attendu du monde (hello.world.hash), pour la garde SPEC-07.
 var _expected_world_hash: String = ""
 
@@ -88,6 +89,8 @@ func _wire_signals() -> void:
 	_proto.run_reset_requested.connect(_on_run_reset)
 	_proto.demo_launch_requested.connect(func(w: String, l: String) -> void: _start_demo(w, l))
 	_proto.toast_requested.connect(func(msg: String, d: float) -> void: _hud.show_toast(msg, d))
+	_proto.trace_received.connect(func(t: Dictionary) -> void: _hud.show_trace(t))
+	_hud.trace_requested.connect(func(ind: String) -> void: _proto.send_cmd({"type": "trace", "indicator": ind}))
 	_cam_rig.scene_clicked.connect(_on_scene_clicked)
 	_cam_rig.mouse_hovered.connect(_on_mouse_hovered)
 	_cam_rig.follow_changed.connect(func(on: bool) -> void: _hud.sync_follow_button(on))
@@ -142,12 +145,29 @@ func _process(delta: float) -> void:
 		now, _wb.hud_state(_proto, _cam_rig), _selected, _actor_mgr.actors,
 		_wb.exit_center, Callable(ProtoScript, "aid_of")
 	)
-	if _fps_on:
-		_fps_n += 1
-		if now - _fps_t >= 1.0:
-			print("3d fps : %d" % int(round(_fps_n / maxf(now - _fps_t, 0.001))))
-			_fps_n = 0
-			_fps_t = now
+	var ft_ms: float = delta * 1000.0
+	_fps_frame_times.push_back(ft_ms)
+	if _fps_frame_times.size() > 120:
+		_fps_frame_times.pop_front()
+	if now - _fps_t >= 1.0:
+		var n: int = _fps_frame_times.size()
+		var avg_fps: float = 0.0
+		var low_fps: float = 0.0
+		if n > 0:
+			var total: float = 0.0
+			for ft in _fps_frame_times:
+				total += ft
+			var avg_ms: float = total / float(n)
+			avg_fps = 1000.0 / maxf(avg_ms, 0.001)
+			var sorted: Array = _fps_frame_times.duplicate()
+			sorted.sort()
+			var idx: int = clampi(roundi(0.99 * float(n)) - 1, 0, n - 1)
+			low_fps = 1000.0 / maxf(float(sorted[idx]), 0.001)
+		if _hud != null:
+			_hud.set_fps_text("FPS %d · 1%% low %d" % [roundi(avg_fps), roundi(low_fps)])
+		if _fps_on:
+			print("3d fps : %d (1%% low %d)" % [roundi(avg_fps), roundi(low_fps)])
+		_fps_t = now
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -44,11 +44,22 @@ var toast_lbl: Label
 var toast_text: String = ""
 var toast_until: float = -1000.0
 
+# Inspecteur à onglets
+var _dossier_tab: String = ""          # "" = synthèse complète, sinon clé de section
+var _dossier_tab_btns: Array[Button] = []
+var _dossier_tab_args: Array = []
+
+# Panneau de trace (chaîne causale)
+var trace_panel: PanelContainer
+var trace_list: RichTextLabel
+var trace_close: Button
+
 
 func build(root: Control) -> void:
 	_build_help_popover(root)
 	_build_crisis_drawer(root)
 	_build_dossier_panel(root)
+	_build_trace_panel(root)
 	_build_banner(root)
 	_build_toast(root)
 
@@ -162,6 +173,45 @@ func update_overlays(
 			banner.modulate.a = 0.0
 
 
+func show_trace(trace: Dictionary) -> void:
+	if trace_panel == null or trace_list == null:
+		return
+	var found: bool = bool(trace.get("found", false))
+	trace_panel.visible = true
+	trace_panel.modulate.a = 1.0
+	var lines: Array[String] = []
+	if not found:
+		var key: String = str(trace.get("indicator", "?"))
+		var reason: String = str(trace.get("reason", "aucune variation"))
+		lines.append("[b][color=#ef4444]TRACE — %s[/color][/b]" % S.esc(key))
+		lines.append("%s" % S.esc(reason))
+	else:
+		var key: String = str(trace.get("indicator", "?"))
+		var frm: Variant = trace.get("from", 0.0)
+		var to: Variant = trace.get("to", 0.0)
+		var delta: Variant = trace.get("delta", 0.0)
+		var tick: Variant = trace.get("tick", "?")
+		lines.append(
+			"[b][color=#22d3ee]TRACE — %s[/color][/b]  %s → %s  (Δ %s, tick %s)" % [
+				S.esc(key), S.esc(str(frm)), S.esc(str(to)), S.esc(str(delta)), S.esc(str(tick)),
+			]
+		)
+		for step in (trace.get("events", []) as Array):
+			if typeof(step) != TYPE_DICTIONARY:
+				continue
+			var seq: Variant = step.get("seq", "?")
+			var st: Variant = step.get("tick", "?")
+			var typ: String = str(step.get("type", ""))
+			var label: String = S.esc(str(step.get("label", "")))
+			var agent: String = S.esc(str(step.get("agent", "")))
+			var cause: String = S.esc(str(step.get("cause", "")))
+			var cause_txt: String = ("  [cause %s]" % S.esc(cause)) if not cause.is_empty() else ""
+			lines.append("t%s #%s  %s%s%s" % [S.esc(str(st)), S.esc(str(seq)), typ, (" [" + agent + "]") if not agent.is_empty() else "", cause_txt])
+			if lines.size() >= 14:
+				break
+	trace_list.text = "\n".join(lines)
+
+
 func render_dossier(
 	selected: String,
 	agents: Dictionary,
@@ -170,12 +220,43 @@ func render_dossier(
 	exit_center: Dictionary,
 	closed_exits: Dictionary,
 	aid_of_fn: Callable,
+	tab: String = "",
 ) -> void:
 	var res: Dictionary = DossierFmt.format_dossier(
 		selected, agents, dossier, actor, exit_center, closed_exits, aid_of_fn
 	)
 	dossier_title.text = str(res["title"])
-	dossier_text.text = str(res["bbcode"])
+	# Onglet demandé : synthèse vide (pas de tab) ou une section.
+	if tab.is_empty() or not res.has("sections"):
+		dossier_text.text = str(res["bbcode"])
+	else:
+		var sections: Dictionary = res["sections"] as Dictionary
+		dossier_text.text = str(sections.get(tab, res["bbcode"]))
+	_dossier_tab = tab
+	# Mémorise les derniers arguments pour le basculement d'onglet.
+	_dossier_tab_args = [selected, agents, dossier, actor, exit_center, closed_exits, aid_of_fn]
+	_sync_dossier_tab_buttons()
+
+
+func _set_dossier_tab(tab: String) -> void:
+	if _dossier_tab_args.is_empty():
+		return
+	var args: Array = _dossier_tab_args.duplicate()
+	args.append(tab)
+	render_dossier.callv(args)
+
+
+func _sync_dossier_tab_buttons() -> void:
+	for b in _dossier_tab_btns:
+		if b == null:
+			continue
+		var k: String = ""
+		for defn in [["Croyance", "croyance"], ["Intention", "intention"], ["Position", "position"], ["Niveau", "niveau"]]:
+			if str(defn[0]) == b.text:
+				k = str(defn[1])
+				break
+		b.set_pressed_no_signal(k == _dossier_tab)
+
 
 
 func _set_hazard_kind(kind: String) -> void:
@@ -360,10 +441,27 @@ func _build_dossier_panel(root: Control) -> void:
 	follow_btn = S.button("Suivre (F)", true)
 	follow_btn.toggled.connect(func(on: bool) -> void: follow_toggled.emit(on))
 	head.add_child(follow_btn)
+	# Onglets de l'inspecteur.
+	var tabs: HBoxContainer = HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 4)
+	dbox.add_child(tabs)
+	var tab_defs: Array = [
+		["Croyance", "croyance"],
+		["Intention", "intention"],
+		["Position", "position"],
+		["Niveau", "niveau"],
+	]
+	for defn in tab_defs:
+		var tb: Button = S.button(str(defn[0]), true)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.pressed.connect(func(k: String = str(defn[1])) -> void: _set_dossier_tab(k))
+		tabs.add_child(tb)
+		_dossier_tab_btns.append(tb)
 	dossier_text = RichTextLabel.new()
 	dossier_text.bbcode_enabled = true
 	dossier_text.scroll_active = true
 	dossier_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dossier_text.add_theme_font_override("font", S.sharp_font(12))
 	dossier_text.add_theme_font_size_override("normal_font_size", 12)
 	dossier_text.add_theme_font_size_override("bold_font_size", 12)
 	dbox.add_child(dossier_text)
@@ -402,3 +500,35 @@ func _build_toast(root: Control) -> void:
 	toast_lbl = S.label("", 12, Color("#bbf7d0"))
 	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_panel.add_child(toast_lbl)
+
+
+func _build_trace_panel(root: Control) -> void:
+	trace_panel = S.panel()
+	trace_panel.name = "TracePanel"
+	trace_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	trace_panel.offset_left = 12
+	trace_panel.offset_right = 382
+	trace_panel.offset_top = -150
+	trace_panel.offset_bottom = -60
+	trace_panel.visible = false
+	root.add_child(trace_panel)
+	var tbox: VBoxContainer = VBoxContainer.new()
+	tbox.add_theme_constant_override("separation", 4)
+	trace_panel.add_child(tbox)
+	var thead: HBoxContainer = HBoxContainer.new()
+	thead.add_theme_constant_override("separation", 6)
+	tbox.add_child(thead)
+	var ttitle: Label = S.label("TRACE — chaîne causale", 12, S.CYAN)
+	ttitle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	thead.add_child(ttitle)
+	trace_close = S.button("Fermer")
+	trace_close.pressed.connect(func() -> void: trace_panel.visible = false)
+	thead.add_child(trace_close)
+	trace_list = RichTextLabel.new()
+	trace_list.bbcode_enabled = true
+	trace_list.scroll_active = true
+	trace_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	trace_list.add_theme_font_override("font", S.sharp_font(11))
+	trace_list.add_theme_font_size_override("normal_font_size", 11)
+	tbox.add_child(trace_list)
+
