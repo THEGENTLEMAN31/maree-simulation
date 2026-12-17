@@ -31,6 +31,7 @@ from maree.v3.agents.speech import as_message, utterance
 from maree.v3.core.ids import AgentId
 from maree.v3.core.ports import ExecutionMode, PolicyName
 from maree.v3.sim.bus import EventBus, EventEnvelope, MemoryBus
+from maree.v3.sim.fire import FireField
 from maree.v3.sim.physics import CrowdPhysics, Target
 from maree.v3.sim.scene import Scene
 from maree.v3.verify.emergence import emergence_report
@@ -148,6 +149,8 @@ class Simulation:
         prehistory: bool = False,
         speaking_mode: str | None = None,
         level_physics: Mapping[str, CrowdPhysics] | None = None,
+        fire_spread: bool = True,
+        fire_field: FireField | None = None,
     ) -> None:
         self.seed = seed
         self._rng = np.random.default_rng(seed)
@@ -160,6 +163,10 @@ class Simulation:
             dict(level_physics) if level_physics else {}
         )
         self.physics_steps_per_tick = physics_steps_per_tick
+        #: propagation feu/fumée dynamique (désactivable) — grille cellulaire
+        #: par étage, déterministe, initialisée paresseusement.
+        self.fire_spread = fire_spread
+        self.fire_field: FireField | None = fire_field
         #: quota ε (instrument de sensibilité) — 0 par défaut.
         self.epsilon = epsilon
         #: amorce-t-on la mémoire J−3 (A1) ? Sans cela, la « mémoire
@@ -552,6 +559,33 @@ class Simulation:
                     Message(text, AgentId(99), tick)
                 )
 
+    def _sync_hotspots(self, hotspots: list, tick: int) -> None:
+        """Injecte/maj les foyers dérivés du champ dans Scene.hazards.
+
+        Les hotspots ont des ids stables (``fh_<niveau>_<ix>_<iy>``) : un
+        foyer déjà présent est mis à jour (intensité/rayon), un nouveau est
+        ajouté. Ainsi la perception existante des agents (``_perceived_hazards``)
+        voit les foyers propagés, y compris sur un étage atteint par un
+        escalier.
+        """
+        known = {h.id: h for h in self.scene.hazards}
+        for hs in hotspots:
+            if hs.id in known:
+                h = known[hs.id]
+                h.intensity = hs.intensity
+                h.radius = hs.radius
+                h.tick = tick
+            else:
+                self.scene.add_hazard(
+                    kind="fire",
+                    origin=hs.origin,
+                    radius=hs.radius,
+                    intensity=hs.intensity,
+                    tick=tick,
+                    level=hs.level,
+                    hazard_id=hs.id,
+                )
+
     def _process_tick(self, tick: int) -> None:
         # l'horloge du monde avance à chaque tick de la boucle, y compris les
         # ticks d'horizon (async) sans nouvel événement : sinon l'état du corps
@@ -559,6 +593,13 @@ class Simulation:
         self.scene.tick = tick
         # 0) injections client (P4) : drainées en tête de tick, journalisées avant l'effet
         self._drain_injections(tick)
+        # 0b) propagation feu/fumée dynamique (si activée) — grille cellulaire par étage
+        cells: list[dict[str, object]] = []
+        if self.fire_spread and self.fire_field is not None:
+            _hotspots = self.fire_field.advance(tick)
+            if _hotspots:
+                self._sync_hotspots(_hotspots, tick)
+            cells = self.fire_field.publish_cells()
         # 0a) croissance douce des foyers actifs selon leur intensité
         self.scene.step_hazards(tick)
         # 0bis) le corps d'abord : positions et intentions figées, perçues par
@@ -614,7 +655,7 @@ class Simulation:
 
         # 3) le corps bouge : la physique avance et l'on diffuse l'état
         if self.level_physics:
-            self._step_multilevel_physics(tick)
+            self._step_multilevel_physics(tick, cells)
         elif self.physics is not None:
             t_phys = time.perf_counter()
             self.physics.advance(self.physics_steps_per_tick)
@@ -625,10 +666,13 @@ class Simulation:
                 self._last_exit_tick = tick
                 self._emit("agent.evacuated", tick, tick, {"agent": f"A{tag:02d}"})
             positions = self.physics.positions()
-            self._emit("world.snapshot", tick, tick, {
+            snap_payload: dict[str, object] = {
                 "agents": {str(tag): [round(x, 2), round(y, 2)] for tag, (x, y) in positions.items()},
                 "levels": self.scene.agent_levels(self._evacuated),
-            })
+            }
+            if self.fire_spread and self.fire_field is not None and cells:
+                snap_payload["cells"] = cells
+            self._emit("world.snapshot", tick, tick, snap_payload)
 
         # 4) indicateurs calculés PENDANT le run, pas après (B2/A4)
         active = [
@@ -827,7 +871,7 @@ class Simulation:
                 with contextlib.suppress(Exception):
                     sim_obj.mark_agent_for_removal(jps_id)
 
-    def _step_multilevel_physics(self, tick: int) -> None:
+    def _step_multilevel_physics(self, tick: int, cells: list | None = None) -> None:
         """Fait avancer JuPedSim sur chaque étage et gère la descente par escalier."""
         t_phys = time.perf_counter()
         for crowd in self.level_physics.values():
@@ -910,12 +954,15 @@ class Simulation:
                 levels_out[str(tag)] = self._agent_level.get(
                     tag, self._default_hazard_level()
                 )
-        self._emit("world.snapshot", tick, tick, {
+        snap_payload: dict[str, object] = {
             "agents": {
                 str(tag): [round(x, 2), round(y, 2)] for tag, (x, y) in positions.items()
             },
             "levels": levels_out,
-        })
+        }
+        if self.fire_spread and self.fire_field is not None:
+            snap_payload["cells"] = cells
+        self._emit("world.snapshot", tick, tick, snap_payload)
 
     def _direct_agent_to_exit(self, uid: int, exit_id: str, cur_level: str) -> None:
         crowd = self.level_physics.get(cur_level)

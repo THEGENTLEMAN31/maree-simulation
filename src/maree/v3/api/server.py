@@ -48,6 +48,7 @@ from maree.v3.api.frames import (
 from maree.v3.core.ports import PolicyName
 from maree.v3.sim.journal import world_hash
 from maree.v3.sim.orchestrator import Simulation, Timestep
+from maree.v3.sim.fire import fire_field_from_world
 from maree.v3.world.generate import build
 from maree.v3.world.loader import load
 from maree.v3.world.navgraph import NavigationGraph
@@ -425,6 +426,7 @@ def build_simulation(
     smoke_tick: int = DEFAULT_SMOKE_TICK,
     llm_url: str | None = None,
     multi_level: bool = True,
+    fire_spread: bool = True,
 ) -> tuple[Simulation, list[Timestep]]:
     """Construit une simulation et sa timeline d'événements pour le serveur."""
     world = load_world(world_spec)
@@ -468,6 +470,7 @@ def build_simulation(
             physics_steps_per_tick=steps_per_tick,
             tick_seconds=tick_seconds,
             speaking=True,
+            fire_spread=fire_spread,
             run_id=f"serve_{world.id}_{level.lower()}_{pol_str}_s{seed}",
         ).build(world)
         ground_exits = frozenset(e.id for e in world.levels[0].exits)
@@ -487,6 +490,7 @@ def build_simulation(
             physics_steps_per_tick=steps_per_tick,
             tick_seconds=tick_seconds,
             speaking=True,
+            fire_spread=fire_spread,
             run_id=f"serve_{world.id}_{level.lower()}_{pol_str}_s{seed}",
         ).build(world)
         exit_ids = [e.id for e in level_spec.exits]
@@ -497,6 +501,14 @@ def build_simulation(
             if count <= 0:
                 continue
             sim.spawn(archetype, count, all_exits, llm_alias=agent_alias, level=level)
+
+    if fire_spread:
+        sim.fire_spread = True
+        _fire_sources = [h for h in world.hazards if str(h.kind) == "fire"]
+        if _fire_sources:
+            sim.fire_field = fire_field_from_world(world)
+    else:
+        sim.fire_spread = False
 
     _assign_realistic_exit_knowledge(sim, world, level_spec)
 

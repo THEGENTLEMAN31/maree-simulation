@@ -82,6 +82,19 @@ def main() -> int:
     ap.add_argument("--hold-s", type=float, default=1.5, help="maintien du socket après end")
     ap.add_argument("--start-now", action="store_true", help="ne pas attendre un client")
     ap.add_argument(
+        "--fire-spread",
+        action="store_true",
+        default=os.environ.get("MAREE_FIRE_SPREAD", "1") not in ("0", "false", "no"),
+        help="active la propagation feu/fumée (défaut activé). "
+        "Utilisez --no-fire-spread pour retrouver le foyer statique à l'identique.",
+    )
+    ap.add_argument(
+        "--no-fire-spread",
+        action="store_false",
+        dest="fire_spread",
+        help="désactive la propagation feu/fumée (foyer statique uniquement)",
+    )
+    ap.add_argument(
         "--once",
         action="store_true",
         help="quitter après la fin du run (sinon le serveur reste actif indéfiniment)",
@@ -102,6 +115,7 @@ def main() -> int:
         tick_seconds=args.tick_seconds,
         policy=args.policy,
         seed=args.seed,
+        fire_spread=args.fire_spread,
         llm_url=os.environ.get("MAREE_LLM_URL", "http://127.0.0.1:8081/v1"),
     )
     asyncio.run(
