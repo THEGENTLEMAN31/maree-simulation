@@ -245,6 +245,17 @@ func update_hud(
 	if compass_btn != null:
 		compass_btn.text = "%s · Reset" % str(state.get("cardinal", "N"))
 	_update_kpis(state.get("ind", {}) as Dictionary, evac, tot)
+	var feu_cellules: int = int(state.get("feu_cellules", 0))
+	var feu_etages: Variant = state.get("feu_etages", [])
+	var feu_niv: int = feu_etages.size() if typeof(feu_etages) == TYPE_ARRAY else 0
+	if kpi_vals.has("FEU"):
+		var lbl: Label = kpi_vals["FEU"]
+		if feu_cellules > 0:
+			lbl.text = "Feu : %d cell. / %d ét." % [feu_cellules, feu_niv]
+			lbl.add_theme_color_override("font_color", Color("#ef4444"))
+		else:
+			lbl.text = "Feu : —"
+			lbl.add_theme_color_override("font_color", S.DIM)
 	panels.update_overlays(
 		now,
 		str(state.get("announcement", "")),
@@ -364,6 +375,7 @@ func _build_kpi_bar(root: Control) -> void:
 		["I5", "Densité", "I5 — Densité maximale de foule (personnes par m²)"],
 		["I1", "Accord foule", "I1 — Consensus de la foule sur le choix des sorties"],
 		["I6", "Erreur sortie", "I6 — Part des agents visant une sortie déjà fermée"],
+		["FEU", "Feu", "Feu — cellules actives et étages touchés"],
 	]:
 		var cell: VBoxContainer = VBoxContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL

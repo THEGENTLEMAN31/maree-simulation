@@ -79,6 +79,7 @@ func _wire_signals() -> void:
 	_proto.smoke_received.connect(_on_smoke)
 	_proto.hazards_updated.connect(_on_hazards_updated)
 	_proto.hazards_cleared.connect(_on_hazards_cleared)
+	_proto.cells_updated.connect(func(cm: Dictionary) -> void: _on_cells_updated(cm))
 	_proto.exit_closed_received.connect(func(_e: String) -> void: _hud.mark_dossier_dirty())
 	_proto.speech_received.connect(_on_speech)
 	_proto.dossier_received.connect(_on_dossier)
@@ -359,6 +360,10 @@ func _on_hazards_updated(hazards_map: Dictionary) -> void:
 func _on_hazards_cleared() -> void:
 	_vfx.clear_smoke_fx()
 	_actor_mgr.refresh_all_threats({})
+
+
+func _on_cells_updated(cells_map: Dictionary) -> void:
+	_vfx.sync_cells(cells_map, Callable(_wb, "elev_of"))
 
 
 func _on_speech(emitter_aid: String, receivers: Array, _content: String) -> void:

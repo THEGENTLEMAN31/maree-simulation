@@ -11,6 +11,7 @@ signal evacuated_received(aid: String, entry: Dictionary)
 signal smoke_received(pos: Vector2, radius: float, tick: int)
 signal hazards_updated(hazards_map: Dictionary)
 signal hazards_cleared()
+signal cells_updated(cells_map: Dictionary)
 signal exit_closed_received(exit_id: String)
 signal announcement_received(text: String, at_s: float)
 signal speech_received(emitter_aid: String, receivers: Array, content: String)
@@ -48,6 +49,7 @@ var tick: int = 0
 var agents: Dictionary = {}
 var closed_exits: Dictionary = {}
 var smoke: Dictionary = {}
+var cells: Dictionary = {}
 var hazards: Dictionary = {}
 var ind: Dictionary = {}
 var evacuated: int = 0
@@ -127,6 +129,7 @@ func reset_run_state() -> void:
 	agents.clear()
 	closed_exits.clear()
 	smoke.clear()
+	cells.clear()
 	hazards.clear()
 	snap.clear()
 	ind.clear()
@@ -333,6 +336,24 @@ func _handle_snapshot(m: Dictionary) -> void:
 	)
 	total_agents = maxi(total_agents, list.size())
 	snap = {"tick": tick, "agents": list, "smoke_active": not smoke.is_empty(), "smoke": smoke}
+	var cells_v: Variant = m.get("cells")
+	if typeof(cells_v) == TYPE_ARRAY:
+		var cmap: Dictionary = {}
+		for c in cells_v:
+			if typeof(c) != TYPE_DICTIONARY:
+				continue
+			var lv: String = str(c.get("level", sim_level))
+			var arr: Array = cmap.get(lv, [])
+			arr.append(
+				{
+					"x": float(c.get("x", 0.0)),
+					"y": float(c.get("y", 0.0)),
+					"density": clampf(float(c.get("density", 0.0)), 0.0, 1.0),
+				}
+			)
+			cmap[lv] = arr
+		cells = cmap
+		cells_updated.emit(cells.duplicate())
 	snapshot_received.emit(tick, list, snap)
 
 

@@ -250,7 +250,47 @@ func hud_state(proto: Object, cam_rig: Object) -> Dictionary:
 		"agents": proto.get("agents"),
 		"dossier": proto.get("dossier"),
 		"closed_exits": proto.get("closed_exits"),
+		"feu_active": _feu_active(proto),
+		"feu_cellules": _feu_cellules(proto),
+		"feu_etages": _feu_etages(proto),
 	}
+
+
+func _feu_active(proto: Object) -> bool:
+	return _feu_cellules(proto) > 0 or _feu_etages(proto).size() > 0
+
+
+func _feu_cellules(proto: Object) -> int:
+	var cm: Variant = proto.get("cells")
+	if typeof(cm) != TYPE_DICTIONARY:
+		return 0
+	var n: int = 0
+	for lv in cm:
+		var arr: Variant = cm[lv]
+		if typeof(arr) == TYPE_ARRAY:
+			n += arr.size()
+	return n
+
+
+func _feu_etages(proto: Object) -> Array:
+	var out: Array = []
+	var cm: Variant = proto.get("cells")
+	if typeof(cm) == TYPE_DICTIONARY:
+		for lv in cm:
+			var arr: Variant = cm[lv]
+			if typeof(arr) == TYPE_ARRAY and arr.size() > 0:
+				var ls: String = str(lv)
+				if not ls.is_empty() and not out.has(ls):
+					out.append(ls)
+	var hz: Variant = proto.get("hazards")
+	if typeof(hz) == TYPE_DICTIONARY:
+		for hid in hz:
+			var h: Dictionary = hz[hid]
+			if str(h.get("kind", "")) == "fire":
+				var lv: String = str(h.get("level", ""))
+				if not lv.is_empty() and not out.has(lv):
+					out.append(lv)
+	return out
 
 
 func place_hazard_at(hp: Vector3, proto: Object, hud_panels: Object, on_updated: Callable) -> void:
