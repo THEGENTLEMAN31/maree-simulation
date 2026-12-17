@@ -20,7 +20,7 @@ gates explicites. Le pilote merges sur `main` seulement après gates vertes._
 |---|---|---|---|---|---|
 | T06 | Lobby 3 bâtiments + `MAREE_SKIP_LOBBY` + connexion WS + hash guard + correction capture floue | SPEC-01/05/07 | `t06-godot-base` | Qwen4 | todo |
 | T07 | Locomotion : interpolation temporelle, yaw, animations liées à la vitesse, escaliers/étages, pas de saut ; vidéo test | SPEC-03 | `t07-locomotion` | Qwen4 | todo |
-| T08 | Rendu 3 bâtiments : architecture, matériaux PBR, éclairage/ombres, mobilier, signalétique, cadrage d'ouverture | SPEC-05 | `t08-godot-visual` | Nemotron → Qwen4 | todo |
+| T08 | Rendu 3 bâtiments : architecture, matériaux PBR, éclairage/ombres, mobilier, signalétique, cadrage d'ouverture | SPEC-05 | `t08-godot-visual` | Nemotron | done |
 | T09 | Rendu crise : fumée/feu propagés (champ/cellules), lueur, sorties fermées, HUD crise | SPEC-02/05 | `t09-godot-fire` | Qwen4 | todo |
 | T10 | HUD/inspecteur : netteté, onglets, clic indicateur → `trace`, FPS affiché, modes d'étage | SPEC-05/07 | `t10-godot-hud` | Nemotron | todo |
 | T11 | Performance : benchmark Godot JSON (p50/p95/p99, 1 % low), paliers qualité, optimisations, seuil 30 FPS | SPEC-04 | `t11-perf-30fps` | Qwen4 | todo |

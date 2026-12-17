@@ -45,7 +45,14 @@ func start_demo(
 	actors_mgr.clear_all()
 	vfx.clear_all()
 	clear()
-	build_world_fn.call(wdata)
+	# wdata est le résumé du magasin local (levels = liste d'IDs, sans géométrie).
+	# build_world a besoin du monde complet (wdata["data"]) pour construire les
+	# niveaux, murs, sols et issues. Sinon le démo rend une scène vide.
+	var world_full: Dictionary = wdata
+	if wdata.has("data"):
+		world_full = wdata["data"] as Dictionary
+	proto.world = world_full
+	build_world_fn.call(world_full)
 	var lv := proto.level_dict(proto.sim_level)
 	var spaces: Array = lv.get("spaces", [])
 	if spaces.is_empty():

@@ -30,6 +30,9 @@ var _fps_n: int = 0
 var _fps_t: float = 0.0
 # Hash attendu du monde (hello.world.hash), pour la garde SPEC-07.
 var _expected_world_hash: String = ""
+# Dernier instantané reflété dans la scène (donne l'état tick/agents/fumée
+# pour les outils de capture et de debug).
+var _snap: Dictionary = {}
 
 
 func _get(property: StringName) -> Variant:
@@ -132,6 +135,7 @@ func _process(delta: float) -> void:
 	_actor_mgr.update_actors(delta, now, _proto.agents, _proto.paused, _proto.sim_speed)
 	_vfx.update_fx(delta, now, _proto.smoke)
 	_wb.arch.openings.update_exits(now, _wb.exit_nodes, _proto.closed_exits)
+	_snap = _proto.snap
 	var tracked: Node3D = _actor_mgr.actors.get(_selected) as Node3D
 	_cam_rig.update(delta, get_viewport(), tracked)
 	_vfx.update_overlay(
@@ -486,3 +490,8 @@ func _merged_lobby_worlds() -> Array:
 func _launch_from_lobby(wid: String) -> void:
 	var sel := _hud.lobby_ui.get_card_selection(wid)
 	_on_launch_requested(wid, str(sel.get("level", "L0")), str(sel.get("policy", "")))
+
+
+# Compatibilité avec tools/capture_scene.gd : bascule de monde depuis la capture.
+func request_switch_world(wid: String, level: String = "", pol: String = "") -> void:
+	_proto.request_switch_world(wid, level, pol)
